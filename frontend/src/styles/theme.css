@@ -1,0 +1,239 @@
+:root {
+  --sa-navy: #0b1f3a;
+  --sa-navy-dark: #071426;
+  --sa-navy-light: #132d52;
+  --sa-purple: #6d28d9;
+  --sa-purple-hover: #5b21b6;
+  --sa-purple-soft: #ede9fe;
+  --sa-bg: #f8fafc;
+  --sa-white: #ffffff;
+  --sa-border: #e2e8f0;
+  --sa-text: #0f172a;
+  --sa-text-muted: #64748b;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--sa-bg);
+  color: var(--sa-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes saFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sa-reveal {
+  animation: saFadeSlide 0.25s ease-out both;
+}
+
+/* Corporate Navy, White & Purple Utilities (Flat, No Gradients) */
+.bg-navy {
+  background-color: var(--sa-navy) !important;
+  color: var(--sa-white) !important;
+}
+
+.bg-purple-soft {
+  background-color: var(--sa-purple-soft) !important;
+  color: var(--sa-purple) !important;
+}
+
+.text-navy {
+  color: var(--sa-navy) !important;
+}
+
+.text-purple {
+  color: var(--sa-purple) !important;
+}
+
+.btn-purple {
+  background-color: var(--sa-purple);
+  border-color: var(--sa-purple);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.btn-purple:hover,
+.btn-purple:focus {
+  background-color: var(--sa-purple-hover);
+  border-color: var(--sa-purple-hover);
+  color: #ffffff;
+}
+
+.btn-outline-purple {
+  border-color: var(--sa-purple);
+  color: var(--sa-purple);
+  font-weight: 600;
+}
+
+.btn-outline-purple:hover {
+  background-color: var(--sa-purple);
+  color: #ffffff;
+}
+
+.btn-navy {
+  background-color: var(--sa-navy);
+  border-color: var(--sa-navy);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.btn-navy:hover {
+  background-color: var(--sa-navy-light);
+  border-color: var(--sa-navy-light);
+  color: #ffffff;
+}
+
+.btn-outline-navy {
+  border-color: var(--sa-navy);
+  color: var(--sa-navy);
+  font-weight: 600;
+}
+
+.btn-outline-navy:hover {
+  background-color: var(--sa-navy);
+  color: #ffffff;
+}
+
+.badge-purple {
+  background-color: var(--sa-purple-soft);
+  color: var(--sa-purple);
+  font-weight: 600;
+}
+
+.badge-navy {
+  background-color: #e2e8f0;
+  color: var(--sa-navy);
+  font-weight: 600;
+}
+
+/* Crisp Corporate Cards */
+.sa-card {
+  background: var(--sa-white);
+  border: 1px solid var(--sa-border);
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 3px rgba(11, 31, 58, 0.05);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.sa-card-hover:hover {
+  border-color: var(--sa-purple);
+  transform: translateY(-2px);
+}
+
+/* App Shell Layout */
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 992px) {
+  .app-shell {
+    flex-direction: row;
+  }
+}
+
+.sa-sidebar {
+  width: 260px;
+  min-height: 100vh;
+  background-color: var(--sa-navy);
+  color: #e2e8f0;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--sa-navy-dark);
+}
+
+.sa-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.375rem;
+  color: #cbd5e1;
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.92rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sa-nav-link:hover {
+  background-color: var(--sa-navy-light);
+  color: #ffffff;
+}
+
+.sa-nav-link.active {
+  background-color: var(--sa-purple);
+  color: #ffffff;
+}
+
+.sa-topbar {
+  background-color: var(--sa-white);
+  border-bottom: 1px solid var(--sa-border);
+  padding: 0.85rem 1.5rem;
+}
+
+/* Assessment Options */
+.sa-option-card {
+  border: 1px solid var(--sa-border);
+  border-radius: 0.375rem;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  background: var(--sa-white);
+}
+
+.sa-option-card:hover {
+  border-color: var(--sa-purple);
+  background-color: #f5f3ff;
+}
+
+.sa-option-card.selected {
+  border-color: var(--sa-purple);
+  background-color: var(--sa-purple-soft);
+}
+
+/* Progress / Competency Infographic Bar */
+.sa-meter {
+  height: 8px;
+  background-color: #e2e8f0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.sa-meter-fill {
+  height: 100%;
+  background-color: var(--sa-purple);
+  transition: width 0.4s ease;
+}
+
+/* Certificate Printable Frame */
+.certificate-frame {
+  border: 4px double var(--sa-navy);
+  border-top: 8px solid var(--sa-purple);
+  background-color: var(--sa-white);
+  border-radius: 0.5rem;
+}
+
+@media print {
+  .no-print,
+  .sa-sidebar,
+  .sa-topbar {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

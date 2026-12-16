@@ -1,0 +1,1 @@
+"""SkillAssess AI microservice package."""
