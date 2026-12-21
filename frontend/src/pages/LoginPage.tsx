@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { getDashboardPath, useAuth } from '../context/AuthContext';
+import { BrandLogo } from '../components/BrandLogo';
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -8,6 +10,8 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -25,102 +29,105 @@ export function LoginPage() {
     }
   };
 
-  const fillDemo = (demoEmail: string, demoPass: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-  };
-
   return (
-    <div className="min-vh-100 bg-navy d-flex align-items-center py-5">
-      <div className="container">
-        <div className="row justify-content-center">
-          <div className="col-md-6 col-lg-5">
-            <div className="text-center mb-4">
-              <Link to="/" className="text-decoration-none text-white fw-bold fs-4 d-inline-flex align-items-center gap-2">
-                <i className="bi bi-clipboard2-check text-purple" />
-                <span>SkillAssess AI</span>
-              </Link>
-              <p className="text-white-50 small mt-1">Sign in to your competency assessment workspace</p>
+    <div className="min-vh-100 sa-warm-canvas d-flex flex-column justify-content-center align-items-center p-3 py-5">
+      <div className="w-100 sa-reveal" style={{ maxWidth: 420 }}>
+        <div className="text-center mb-4">
+          <Link to="/" className="text-decoration-none d-inline-block">
+            <BrandLogo size="lg" />
+          </Link>
+        </div>
+
+        <div className="sa-auth-card p-4 p-md-5">
+          <h1 className="fw-bold text-ink mb-4" style={{ fontSize: '1.5rem' }}>
+            Sign In
+          </h1>
+
+          {error && (
+            <div className="sa-alert sa-alert-error mb-3" role="alert">
+              <AlertCircle size={16} className="flex-shrink-0 mt-1" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="d-flex flex-column gap-3">
+            <div>
+              <label htmlFor="login-email" className="form-label">
+                Email
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                className="form-control"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                autoComplete="email"
+                required
+              />
             </div>
 
-            <div className="sa-card p-4 p-md-5">
-              <h4 className="fw-bold text-navy mb-3">Sign In</h4>
-
-              {error && (
-                <div className="alert alert-danger py-2 small" role="alert">
-                  {error}
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit}>
-                <div className="mb-3">
-                  <label className="form-label small fw-semibold text-navy">Email Address</label>
-                  <input
-                    type="email"
-                    className="form-control"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    required
-                  />
-                </div>
-
-                <div className="mb-4">
-                  <label className="form-label small fw-semibold text-navy">Password</label>
-                  <input
-                    type="password"
-                    className="form-control"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter password"
-                    required
-                  />
-                </div>
-
-                <button type="submit" className="btn btn-purple w-100 py-2" disabled={submitting}>
-                  {submitting ? 'Signing In...' : 'Sign In'}
+            <div>
+              <label htmlFor="login-password" className="form-label">
+                Password
+              </label>
+              <div className="position-relative">
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  className="form-control pe-5"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  className="btn btn-sm position-absolute top-50 end-0 translate-middle-y me-1 p-1 border-0 bg-transparent text-taupe"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
-              </form>
-
-              <hr className="my-4" />
-
-              <div className="mb-3">
-                <div className="small fw-semibold text-muted mb-2">Seeded Development Accounts:</div>
-                <div className="d-flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-purple"
-                    onClick={() => fillDemo('candidate@skillassess.ai', 'Candidate@12345')}
-                  >
-                    Candidate
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-navy"
-                    onClick={() => fillDemo('recruiter@techcorp.io', 'Recruiter@12345')}
-                  >
-                    Organization
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-dark"
-                    onClick={() => fillDemo('admin@skillassess.ai', 'Admin@12345')}
-                  >
-                    Admin
-                  </button>
-                </div>
-              </div>
-
-              <div className="text-center small text-muted mt-3">
-                New to SkillAssess AI?{' '}
-                <Link to="/register" className="text-purple fw-semibold text-decoration-none">
-                  Create an account
-                </Link>
               </div>
             </div>
+
+            <div className="d-flex align-items-center justify-content-between pt-1">
+              <label className="form-check d-inline-flex align-items-center gap-2 mb-0 small text-taupe" style={{ cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  className="form-check-input mt-0"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                />
+                Remember me
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-terracotta w-100 py-2 mt-1"
+              disabled={submitting}
+            >
+              {submitting && <Loader2 size={16} className="sa-spin" />}
+              {submitting ? 'Signing In...' : 'Sign In'}
+            </button>
+          </form>
+
+          <div className="text-center small text-taupe mt-4">
+            Don&apos;t have an account?{' '}
+            <Link to="/register" className="fw-semibold text-sage text-decoration-none">
+              Create Account
+            </Link>
           </div>
         </div>
       </div>
+
+      <style>{`
+        @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .sa-spin { animation: saSpin 0.8s linear infinite; }
+      `}</style>
     </div>
   );
 }

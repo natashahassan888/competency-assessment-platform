@@ -1,6 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  Loader2,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
 import { apiClient } from '../api/client';
+import { BrandLogo } from '../components/BrandLogo';
+import { StatusBadge } from '../components/ui';
 
 interface VerificationResult {
   valid: boolean;
@@ -9,6 +19,7 @@ interface VerificationResult {
   title: string;
   candidateName: string;
   assessmentTitle: string;
+  organizationName?: string;
   scorePercentage: number;
   competencyTier: string;
   issuedAt: string;
@@ -32,7 +43,7 @@ export function VerifyCertificatePage() {
       );
       setResult(data);
     } catch {
-      setError('No certificate matched that verification code.');
+      setError('No certificate matched that verification ID.');
     } finally {
       setLoading(false);
     }
@@ -50,101 +61,156 @@ export function VerifyCertificatePage() {
   };
 
   return (
-    <div className="min-vh-100 bg-light d-flex flex-column">
-      <nav className="navbar navbar-dark bg-navy py-3">
-        <div className="container">
-          <Link to="/" className="navbar-brand fw-bold d-flex align-items-center gap-2">
-            <i className="bi bi-clipboard2-check text-purple" />
-            <span>SkillAssess AI</span>
+    <div className="min-vh-100 sa-warm-canvas d-flex flex-column">
+      {/* Top Bar */}
+      <header className="sa-public-nav no-print">
+        <div className="container py-3 d-flex align-items-center justify-content-between gap-3">
+          <Link to="/" className="text-decoration-none">
+            <BrandLogo size="md" />
           </Link>
-          <Link to="/login" className="btn btn-outline-light btn-sm">
-            Portal Login
-          </Link>
+          <div className="d-flex align-items-center gap-4">
+            <span className="sa-public-nav-link active d-none d-sm-inline">Verify Certificate</span>
+            <Link to="/login" className="btn btn-outline-stone btn-sm">
+              Sign In
+            </Link>
+          </div>
         </div>
-      </nav>
+      </header>
 
-      <div className="container py-5 flex-grow-1">
-        <div className="row justify-content-center">
-          <div className="col-lg-7">
-            <div className="sa-card p-4 p-md-5 mb-4">
-              <div className="text-center mb-4">
-                <span className="badge bg-purple-soft px-3 py-2 rounded-pill mb-2">
-                  <i className="bi bi-shield-check me-1" />
-                  Credential Verification Registry
-                </span>
-                <h3 className="fw-bold text-navy">Verify a SkillAssess AI Certificate</h3>
-                <p className="text-muted small">
-                  Enter the certificate ID (e.g., <code>SA-2026-XXXXXXXX</code>) to validate authenticity.
-                </p>
-              </div>
-
-              <form onSubmit={handleSubmit} className="input-group input-group-lg">
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Enter Certificate Code (SA-2026-...)"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  required
-                />
-                <button className="btn btn-purple px-4" type="submit" disabled={loading}>
-                  {loading ? 'Checking...' : 'Verify'}
-                </button>
-              </form>
-
-              {error && <div className="alert alert-warning mt-4 mb-0">{error}</div>}
+      <main className="container py-5 flex-grow-1">
+        <div className="mx-auto sa-reveal" style={{ maxWidth: 560 }}>
+          {/* Shield + Heading */}
+          <div className="text-center mb-4 no-print">
+            <div
+              className="sa-icon-tile mx-auto mb-3"
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: '50%',
+                backgroundColor: '#F5E8E0',
+                color: '#B5673E',
+              }}
+            >
+              <ShieldCheck size={26} strokeWidth={1.8} />
             </div>
+            <h1 className="fw-bold text-ink mb-2" style={{ fontSize: '1.75rem' }}>
+              Verify Certificate
+            </h1>
+          </div>
 
-            {result && (
-              <div className="certificate-frame p-4 p-md-5 shadow-sm">
-                <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
-                  <div>
-                    <small className="text-uppercase fw-bold text-purple">SkillAssess AI Verified Credential</small>
-                    <h4 className="fw-bold text-navy mb-0 mt-1">{result.title}</h4>
-                  </div>
-                  <span
-                    className={`badge fs-6 px-3 py-2 ${
-                      result.valid ? 'bg-success' : 'bg-danger'
-                    }`}
-                  >
-                    {result.valid ? 'VALID & ACTIVE' : 'REVOKED'}
+          {/* Search Form */}
+          <form onSubmit={handleSubmit} className="d-flex gap-2 mb-4 no-print">
+            <input
+              type="text"
+              className="form-control form-control-lg"
+              placeholder="Enter Certificate ID"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              aria-label="Certificate ID"
+              style={{ fontSize: '0.95rem' }}
+              required
+            />
+            <button
+              type="submit"
+              className="btn btn-terracotta px-4 flex-shrink-0"
+              disabled={loading}
+            >
+              {loading && <Loader2 size={15} className="sa-spin" />}
+              {loading ? 'Checking' : 'Verify'}
+            </button>
+          </form>
+
+          {/* Error State */}
+          {error && (
+            <div className="sa-alert sa-alert-error" role="alert">
+              <XCircle size={18} className="flex-shrink-0 mt-1" />
+              <div>
+                <div className="fw-semibold">Certificate Not Found</div>
+                <div className="small">{error}</div>
+              </div>
+            </div>
+          )}
+
+          {/* Verified / Revoked Result Card */}
+          {result && (
+            <div className="certificate-frame sa-reveal">
+              <div
+                className="certificate-frame-header d-flex align-items-center justify-content-between gap-2"
+                style={{
+                  backgroundColor: result.valid ? '#EFEAE0' : '#F8ECEA',
+                }}
+              >
+                <div className="d-flex align-items-center gap-2">
+                  {result.valid ? (
+                    <CheckCircle2 size={19} style={{ color: '#A6721A' }} />
+                  ) : (
+                    <AlertTriangle size={19} style={{ color: '#A64438' }} />
+                  )}
+                  <span className="fw-semibold text-ink">
+                    {result.valid ? 'Certificate Verified' : 'Certificate Revoked'}
                   </span>
                 </div>
+                <StatusBadge tone={result.valid ? 'success' : 'error'}>
+                  {result.valid ? 'Valid' : 'Revoked'}
+                </StatusBadge>
+              </div>
 
-                <div className="row g-3 border-top border-bottom py-3 my-3">
-                  <div className="col-sm-6">
-                    <div className="small text-muted">Awarded To</div>
-                    <div className="fw-bold text-navy fs-5">{result.candidateName}</div>
-                  </div>
-                  <div className="col-sm-6">
-                    <div className="small text-muted">Assessment</div>
-                    <div className="fw-semibold text-navy">{result.assessmentTitle}</div>
-                  </div>
-                  <div className="col-sm-4">
-                    <div className="small text-muted">Score</div>
-                    <div className="fw-bold text-purple">{result.scorePercentage}%</div>
-                  </div>
-                  <div className="col-sm-4">
-                    <div className="small text-muted">Standing</div>
-                    <div className="fw-bold text-navy">{result.competencyTier}</div>
-                  </div>
-                  <div className="col-sm-4">
-                    <div className="small text-muted">Issued Date</div>
-                    <div className="fw-semibold">{new Date(result.issuedAt).toLocaleDateString()}</div>
-                  </div>
-                </div>
+              <div className="p-4">
+                <dl className="certificate-kv mb-0">
+                  <dt className="text-taupe fw-medium">Holder</dt>
+                  <dd className="fw-semibold text-ink mb-0">{result.candidateName}</dd>
 
-                <div className="d-flex justify-content-between align-items-center small text-muted">
-                  <span>Certificate ID: <code>{result.certificateCode}</code></span>
-                  <button className="btn btn-sm btn-outline-navy no-print" onClick={() => window.print()}>
-                    <i className="bi bi-printer me-1" /> Print Verification
+                  {result.organizationName && (
+                    <>
+                      <dt className="text-taupe fw-medium">Organization</dt>
+                      <dd className="text-ink mb-0">{result.organizationName}</dd>
+                    </>
+                  )}
+
+                  <dt className="text-taupe fw-medium">Assessment</dt>
+                  <dd className="text-ink mb-0">{result.assessmentTitle}</dd>
+
+                  <dt className="text-taupe fw-medium">Score</dt>
+                  <dd className="fw-semibold text-ink mb-0">{result.scorePercentage}%</dd>
+
+                  <dt className="text-taupe fw-medium">Standing</dt>
+                  <dd className="text-ink mb-0">{result.competencyTier}</dd>
+
+                  <dt className="text-taupe fw-medium">Issue Date</dt>
+                  <dd className="text-ink mb-0">
+                    {new Date(result.issuedAt).toLocaleDateString('en-GB', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </dd>
+
+                  <dt className="text-taupe fw-medium">Certificate ID</dt>
+                  <dd className="mb-0">
+                    <span className="sa-code">{result.certificateCode}</span>
+                  </dd>
+                </dl>
+
+                <div className="d-flex justify-content-end mt-4 pt-3 border-top no-print">
+                  <button
+                    type="button"
+                    className="btn btn-outline-stone btn-sm"
+                    onClick={() => window.print()}
+                  >
+                    <Download size={15} />
+                    Download Certificate
                   </button>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
-      </div>
+      </main>
+
+      <style>{`
+        @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .sa-spin { animation: saSpin 0.8s linear infinite; }
+      `}</style>
     </div>
   );
 }

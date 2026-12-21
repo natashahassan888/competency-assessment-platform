@@ -1,4 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { apiClient } from '../../api/client';
 import {
   Assessment,
@@ -8,6 +15,7 @@ import {
   SkillCategory,
   User,
 } from '../../types';
+import { EmptyState, StatusBadge } from '../../components/ui';
 
 interface DraftQuestion {
   prompt: string;
@@ -18,15 +26,20 @@ interface DraftQuestion {
   points: number;
 }
 
+type InspectorTab = 'assign' | 'questions' | 'results' | 'settings';
+
 export function ManageAssessmentsPage() {
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [categories, setCategories] = useState<SkillCategory[]>([]);
   const [competencies, setCompetencies] = useState<Competency[]>([]);
   const [candidates, setCandidates] = useState<User[]>([]);
   const [showBuilder, setShowBuilder] = useState(false);
+  const [builderStep, setBuilderStep] = useState<1 | 2>(1);
+  const [searchTerm, setSearchTerm] = useState('');
 
-  // Selected assessment inspection (edit + questions + assign + results)
+  // Selected assessment inspection
   const [selectedAssessment, setSelectedAssessment] = useState<Assessment | null>(null);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('assign');
   const [assignments, setAssignments] = useState<AssessmentAssignment[]>([]);
   const [results, setResults] = useState<AssessmentAttempt[]>([]);
   const [assignCandidateId, setAssignCandidateId] = useState('');
@@ -151,6 +164,7 @@ export function ManageAssessmentsPage() {
     setTitle('');
     setDescription('');
     setSelectedCompetencyIds([]);
+    setBuilderStep(1);
     setShowBuilder(false);
     await loadData();
   };
@@ -179,7 +193,7 @@ export function ManageAssessmentsPage() {
       setResults(resRes.data);
     } catch (err: any) {
       setSelectedAssessment(assessment);
-      setPanelMsg(err.response?.data?.message || 'Only the owning organization can monitor assignments/results.');
+      setPanelMsg(err.response?.data?.message || 'Only the owning organization can monitor assignments and results.');
       setAssignments([]);
       setResults([]);
     }
@@ -194,7 +208,7 @@ export function ManageAssessmentsPage() {
       durationMinutes: Number(editDuration),
       passingScore: Number(editPassingScore),
     });
-    setPanelMsg('Assessment details updated.');
+    setPanelMsg('Assessment updated.');
     await loadData();
     await inspectAssessment(selectedAssessment);
   };
@@ -216,7 +230,7 @@ export function ManageAssessmentsPage() {
       points: Number(newQPoints),
     });
     setNewQPrompt('');
-    setPanelMsg('Question added to assessment.');
+    setPanelMsg('Question added.');
     await inspectAssessment(selectedAssessment);
   };
 
@@ -238,258 +252,324 @@ export function ManageAssessmentsPage() {
         notes: assignNotes || undefined,
       });
       setAssignNotes('');
-      setPanelMsg('Assessment assigned to candidate.');
+      setPanelMsg('Assessment assigned.');
       await inspectAssessment(selectedAssessment);
     } catch (err: any) {
       setPanelMsg(err.response?.data?.message || 'Could not assign assessment.');
     }
   };
 
+  const filteredAssessments = assessments.filter((a) =>
+    a.title.toLowerCase().includes(searchTerm.toLowerCase()),
+  );
+
   return (
     <div className="sa-reveal">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-          <h3 className="fw-bold text-navy mb-1">Assessments &amp; Candidate Assignments</h3>
-          <p className="text-muted small mb-0">
-            Create assessments linked to competencies, publish them, assign them to candidates, and monitor results.
-          </p>
-        </div>
-        <button className="btn btn-purple" onClick={() => setShowBuilder((s) => !s)}>
-          {showBuilder ? 'Close Builder' : '+ New Assessment'}
+        <h2 className="fw-bold text-ink mb-0" style={{ fontSize: '1.55rem' }}>
+          Assessments &amp; Assignments
+        </h2>
+        <button
+          type="button"
+          className={`btn btn-sm ${showBuilder ? 'btn-outline-stone' : 'btn-sage'}`}
+          onClick={() => {
+            setShowBuilder((s) => !s);
+            setBuilderStep(1);
+          }}
+        >
+          {showBuilder ? <X size={15} /> : <Plus size={15} />}
+          {showBuilder ? 'Close Builder' : 'New Assessment'}
         </button>
       </div>
 
+      {/* Grouped 2-Step Assessment Builder */}
       {showBuilder && (
         <div className="sa-card p-4 mb-4">
-          <h5 className="fw-bold text-navy mb-3">Create Competency Assessment</h5>
-          <form onSubmit={handleCreate}>
-            <div className="row g-3 mb-3">
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold">Title</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label small fw-semibold">Category</label>
-                <select
-                  className="form-select"
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                >
-                  <option value="">General</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-md-3">
-                <label className="form-label small fw-semibold">Difficulty</label>
-                <select
-                  className="form-select"
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value as any)}
-                >
-                  <option value="BEGINNER">Beginner</option>
-                  <option value="INTERMEDIATE">Intermediate</option>
-                  <option value="ADVANCED">Advanced</option>
-                </select>
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Description</label>
-                <textarea
-                  className="form-control"
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  minLength={10}
-                  required
-                />
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Candidate Instructions</label>
-                <textarea
-                  className="form-control"
-                  rows={2}
-                  value={instructions}
-                  onChange={(e) => setInstructions(e.target.value)}
-                />
-              </div>
-              <div className="col-12">
-                <label className="form-label small fw-semibold">Associated Competencies</label>
-                <div className="d-flex flex-wrap gap-2">
-                  {competencies.map((comp) => {
-                    const checked = selectedCompetencyIds.includes(comp.id);
-                    return (
-                      <button
-                        type="button"
-                        key={comp.id}
-                        className={`btn btn-sm ${checked ? 'btn-purple' : 'btn-outline-secondary'}`}
-                        onClick={() => toggleCompetencySelection(comp.id)}
-                      >
-                        {comp.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="col-md-3">
-                <label className="form-label small fw-semibold">Duration (mins)</label>
-                <input
-                  type="number"
-                  className="form-control"
-                  value={durationMinutes}
-                  onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                />
-              </div>
-              <div className="col-md-3">
-                <label className="form-label small fw-semibold">Passing Score (%)</label>
-                <input
-                  type="number"
-                  className="form-control"
-                  value={passingScore}
-                  onChange={(e) => setPassingScore(Number(e.target.value))}
-                />
-              </div>
-              <div className="col-md-6">
-                <label className="form-label small fw-semibold">Skill Tags (comma separated)</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  value={tagsText}
-                  onChange={(e) => setTagsText(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="d-flex justify-content-between align-items-center mb-2">
-              <h6 className="fw-bold text-navy mb-0">Questions ({questions.length})</h6>
-              <button type="button" className="btn btn-sm btn-outline-purple" onClick={addDraftQuestion}>
-                + Add Question
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 className="fw-semibold text-ink mb-0" style={{ fontSize: '1.08rem' }}>
+              Create Assessment
+            </h5>
+            <div className="d-flex gap-2">
+              <button
+                type="button"
+                className={`btn btn-sm ${builderStep === 1 ? 'btn-sage' : 'btn-outline-stone'}`}
+                onClick={() => setBuilderStep(1)}
+              >
+                1. Details &amp; Competencies
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${builderStep === 2 ? 'btn-sage' : 'btn-outline-stone'}`}
+                onClick={() => setBuilderStep(2)}
+              >
+                2. Questions ({questions.length})
               </button>
             </div>
+          </div>
 
-            <div className="d-flex flex-column gap-3 mb-4">
-              {questions.map((q, idx) => (
-                <div key={idx} className="p-3 rounded border bg-light">
-                  <div className="row g-2">
-                    <div className="col-md-7">
-                      <label className="form-label small fw-semibold">Question {idx + 1} Prompt</label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={q.prompt}
-                        onChange={(e) => updateQuestion(idx, { prompt: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div className="col-md-3">
-                      <label className="form-label small fw-semibold">Format</label>
-                      <select
-                        className="form-select form-select-sm"
-                        value={q.type}
-                        onChange={(e) => updateQuestion(idx, { type: e.target.value as any })}
-                      >
-                        <option value="MCQ">Multiple Choice</option>
-                        <option value="SHORT_ANSWER">Short Answer</option>
-                      </select>
-                    </div>
-                    <div className="col-md-2">
-                      <label className="form-label small fw-semibold">Marks</label>
-                      <input
-                        type="number"
-                        className="form-control form-control-sm"
-                        value={q.points}
-                        onChange={(e) => updateQuestion(idx, { points: Number(e.target.value) })}
-                      />
-                    </div>
-
-                    {q.type === 'MCQ' && (
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold">Options (comma separated)</label>
-                        <input
-                          type="text"
-                          className="form-control form-control-sm"
-                          value={q.optionsText}
-                          onChange={(e) => updateQuestion(idx, { optionsText: e.target.value })}
-                        />
-                      </div>
-                    )}
-
-                    <div className="col-md-6">
-                      <label className="form-label small fw-semibold">
-                        {q.type === 'MCQ' ? 'Exact Correct Option' : 'Reference Answer'}
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={q.correctAnswer}
-                        onChange={(e) => updateQuestion(idx, { correctAnswer: e.target.value })}
-                        required
-                      />
-                    </div>
-
-                    {q.type === 'SHORT_ANSWER' && (
-                      <div className="col-md-6">
-                        <label className="form-label small fw-semibold">
-                          Rubric Keywords (comma separated)
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control form-control-sm"
-                          value={q.rubricKeywordsText}
-                          onChange={(e) => updateQuestion(idx, { rubricKeywordsText: e.target.value })}
-                        />
-                      </div>
-                    )}
+          <form onSubmit={handleCreate}>
+            {builderStep === 1 ? (
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <label className="form-label">Title</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label">Category</label>
+                  <select
+                    className="form-select"
+                    value={categoryId}
+                    onChange={(e) => setCategoryId(e.target.value)}
+                  >
+                    <option value="">General</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label">Difficulty</label>
+                  <select
+                    className="form-select"
+                    value={difficulty}
+                    onChange={(e) => setDifficulty(e.target.value as any)}
+                  >
+                    <option value="BEGINNER">Beginner</option>
+                    <option value="INTERMEDIATE">Intermediate</option>
+                    <option value="ADVANCED">Advanced</option>
+                  </select>
+                </div>
+                <div className="col-12">
+                  <label className="form-label">Description</label>
+                  <textarea
+                    className="form-control"
+                    rows={2}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    minLength={10}
+                    required
+                  />
+                </div>
+                <div className="col-12">
+                  <label className="form-label">Candidate Instructions</label>
+                  <textarea
+                    className="form-control"
+                    rows={2}
+                    value={instructions}
+                    onChange={(e) => setInstructions(e.target.value)}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label">Duration (mins)</label>
+                  <input
+                    type="number"
+                    className="form-control"
+                    value={durationMinutes}
+                    onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                  />
+                </div>
+                <div className="col-md-3">
+                  <label className="form-label">Passing Score (%)</label>
+                  <input
+                    type="number"
+                    className="form-control"
+                    value={passingScore}
+                    onChange={(e) => setPassingScore(Number(e.target.value))}
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label className="form-label">Skill Tags</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={tagsText}
+                    onChange={(e) => setTagsText(e.target.value)}
+                  />
+                </div>
+                <div className="col-12">
+                  <label className="form-label">Competencies</label>
+                  <div className="d-flex flex-wrap gap-2">
+                    {competencies.map((comp) => {
+                      const checked = selectedCompetencyIds.includes(comp.id);
+                      return (
+                        <button
+                          type="button"
+                          key={comp.id}
+                          className={`btn btn-sm ${checked ? 'btn-sage' : 'btn-outline-stone'}`}
+                          onClick={() => toggleCompetencySelection(comp.id)}
+                        >
+                          {comp.name}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              ))}
-            </div>
+                <div className="col-12 d-flex justify-content-end pt-2">
+                  <button
+                    type="button"
+                    className="btn btn-terracotta btn-sm"
+                    onClick={() => setBuilderStep(2)}
+                  >
+                    Next: Add Questions
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="d-flex justify-content-end mb-2">
+                  <button type="button" className="btn btn-sm btn-outline-stone" onClick={addDraftQuestion}>
+                    <Plus size={14} />
+                    Add Question
+                  </button>
+                </div>
 
-            <button type="submit" className="btn btn-purple px-4">
-              Save &amp; Publish Assessment
-            </button>
+                <div className="d-flex flex-column gap-3 mb-4">
+                  {questions.map((q, idx) => (
+                    <div key={idx} className="sa-subpanel p-3">
+                      <div className="row g-2">
+                        <div className="col-md-7">
+                          <label className="form-label">Question {idx + 1}</label>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            value={q.prompt}
+                            onChange={(e) => updateQuestion(idx, { prompt: e.target.value })}
+                            required
+                          />
+                        </div>
+                        <div className="col-md-3">
+                          <label className="form-label">Type</label>
+                          <select
+                            className="form-select form-select-sm"
+                            value={q.type}
+                            onChange={(e) => updateQuestion(idx, { type: e.target.value as any })}
+                          >
+                            <option value="MCQ">Multiple Choice</option>
+                            <option value="SHORT_ANSWER">Short Answer</option>
+                          </select>
+                        </div>
+                        <div className="col-md-2">
+                          <label className="form-label">Marks</label>
+                          <input
+                            type="number"
+                            className="form-control form-control-sm"
+                            value={q.points}
+                            onChange={(e) => updateQuestion(idx, { points: Number(e.target.value) })}
+                          />
+                        </div>
+                        {q.type === 'MCQ' && (
+                          <div className="col-md-6">
+                            <label className="form-label">Options (comma separated)</label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              value={q.optionsText}
+                              onChange={(e) => updateQuestion(idx, { optionsText: e.target.value })}
+                            />
+                          </div>
+                        )}
+                        <div className="col-md-6">
+                          <label className="form-label">
+                            {q.type === 'MCQ' ? 'Correct Option' : 'Reference Answer'}
+                          </label>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            value={q.correctAnswer}
+                            onChange={(e) => updateQuestion(idx, { correctAnswer: e.target.value })}
+                            required
+                          />
+                        </div>
+                        {q.type === 'SHORT_ANSWER' && (
+                          <div className="col-md-6">
+                            <label className="form-label">Rubric Keywords</label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              value={q.rubricKeywordsText}
+                              onChange={(e) => updateQuestion(idx, { rubricKeywordsText: e.target.value })}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="d-flex justify-content-between pt-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-stone btn-sm"
+                    onClick={() => setBuilderStep(1)}
+                  >
+                    Back
+                  </button>
+                  <button type="submit" className="btn btn-terracotta btn-sm">
+                    Save &amp; Publish Assessment
+                  </button>
+                </div>
+              </div>
+            )}
           </form>
         </div>
       )}
 
-      <div className="row g-4">
+      <div className="row g-3">
         {/* Left: Assessments List */}
         <div className="col-lg-5 d-flex flex-column gap-3">
-          {assessments.map((a) => (
+          <div className="position-relative">
+            <Search
+              size={15}
+              className="position-absolute top-50 start-0 translate-middle-y ms-3 text-taupe"
+            />
+            <input
+              type="text"
+              className="form-control ps-5"
+              placeholder="Search assessments..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+
+          {filteredAssessments.map((a) => (
             <div
               key={a.id}
-              className={`sa-card p-3 ${selectedAssessment?.id === a.id ? 'border-primary border-2' : ''}`}
+              className={`sa-card p-3 ${selectedAssessment?.id === a.id ? 'sa-card-selected' : ''}`}
             >
-              <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-                <span className="badge badge-purple">{a.difficulty}</span>
-                <span className={`badge ${a.isPublished ? 'bg-success' : 'bg-secondary'}`}>
+              <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <StatusBadge tone="neutral">{a.difficulty}</StatusBadge>
+                <StatusBadge tone={a.isPublished ? 'success' : 'neutral'}>
                   {a.isPublished ? 'Published' : 'Draft'}
-                </span>
+                </StatusBadge>
               </div>
-              <h6 className="fw-bold text-navy mt-1">{a.title}</h6>
-              <p className="small text-muted mb-2">{a.description}</p>
+              <h6 className="fw-semibold text-ink mb-1">{a.title}</h6>
+              <p className="small text-taupe mb-2">{a.description}</p>
               {a.competencies && a.competencies.length > 0 && (
-                <div className="d-flex flex-wrap gap-1 mb-2">
+                <div className="d-flex flex-wrap gap-1 mb-3">
                   {a.competencies.map((c) => (
-                    <span key={c.id} className="badge badge-navy">
-                      {c.name}
-                    </span>
+                    <span key={c.id} className="sa-chip">{c.name}</span>
                   ))}
                 </div>
               )}
               <div className="d-flex justify-content-between align-items-center pt-2 border-top">
-                <button className="btn btn-sm btn-purple" onClick={() => inspectAssessment(a)}>
-                  Assign &amp; View Results
+                <button
+                  type="button"
+                  className="btn btn-sm btn-terracotta"
+                  onClick={() => inspectAssessment(a)}
+                >
+                  Manage &amp; Assign
                 </button>
-                <button className="btn btn-sm btn-outline-secondary" onClick={() => togglePublish(a)}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-stone"
+                  onClick={() => togglePublish(a)}
+                >
                   {a.isPublished ? 'Unpublish' : 'Publish'}
                 </button>
               </div>
@@ -497,261 +577,303 @@ export function ManageAssessmentsPage() {
           ))}
         </div>
 
-        {/* Right: Assignment & Results Monitoring Panel */}
+        {/* Right: Inspector */}
         <div className="col-lg-7">
           <div className="sa-card p-4 h-100">
             {!selectedAssessment ? (
-              <div className="text-center text-muted py-5">
-                Select an assessment to assign candidates, monitor assignment status, and inspect results.
-              </div>
+              <EmptyState
+                title="Select an assessment"
+                description="Choose an assessment to assign candidates, edit settings, manage questions, and review results."
+              />
             ) : (
               <>
-                <h5 className="fw-bold text-navy mb-3">{selectedAssessment.title}</h5>
-                {panelMsg && <div className="alert alert-info py-2 small">{panelMsg}</div>}
+                <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                  <h5 className="fw-semibold text-ink mb-0">{selectedAssessment.title}</h5>
+                  <StatusBadge tone={selectedAssessment.isPublished ? 'success' : 'neutral'}>
+                    {selectedAssessment.isPublished ? 'Published' : 'Draft'}
+                  </StatusBadge>
+                </div>
 
-                {/* Edit Assessment Settings */}
-                <form onSubmit={handleUpdateAssessmentDetails} className="p-3 rounded border bg-light mb-4">
-                  <div className="small fw-bold text-navy mb-2">Edit Assessment Settings</div>
-                  <div className="row g-2">
+                {panelMsg && (
+                  <div className="sa-alert sa-alert-info mb-3">
+                    <CheckCircle2 size={15} className="flex-shrink-0 mt-1" />
+                    <span>{panelMsg}</span>
+                  </div>
+                )}
+
+                {/* Inspector Tabs */}
+                <div className="d-flex flex-wrap gap-2 mb-4 pb-2 border-bottom">
+                  {(
+                    [
+                      ['assign', `Assignments (${assignments.length})`],
+                      ['results', `Results (${results.length})`],
+                      ['questions', `Questions (${selectedAssessment.questions?.length || 0})`],
+                      ['settings', 'Settings'],
+                    ] as Array<[InspectorTab, string]>
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`btn btn-sm ${inspectorTab === key ? 'btn-sage' : 'btn-outline-stone'}`}
+                      onClick={() => setInspectorTab(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {inspectorTab === 'assign' && (
+                  <>
+                    <form onSubmit={handleAssignCandidate} className="sa-subpanel p-3 mb-4">
+                      <div className="small fw-semibold text-ink mb-2">Assign Candidate</div>
+                      <div className="row g-2">
+                        <div className="col-md-5">
+                          <select
+                            className="form-select form-select-sm"
+                            value={assignCandidateId}
+                            onChange={(e) => setAssignCandidateId(e.target.value)}
+                            required
+                          >
+                            {candidates.map((cand) => (
+                              <option key={cand.id} value={cand.id}>
+                                {cand.fullName} ({cand.email})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="col-md-3">
+                          <input
+                            type="date"
+                            className="form-control form-control-sm"
+                            value={assignDueDate}
+                            onChange={(e) => setAssignDueDate(e.target.value)}
+                          />
+                        </div>
+                        <div className="col-md-4 d-flex gap-2">
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="Note"
+                            value={assignNotes}
+                            onChange={(e) => setAssignNotes(e.target.value)}
+                          />
+                          <button type="submit" className="btn btn-sm btn-terracotta flex-shrink-0">
+                            Assign
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+
+                    {assignments.length === 0 ? (
+                      <EmptyState title="No candidates assigned yet" />
+                    ) : (
+                      <div className="table-responsive">
+                        <table className="sa-table">
+                          <thead>
+                            <tr>
+                              <th>Candidate</th>
+                              <th>Status</th>
+                              <th>Due Date</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {assignments.map((a) => (
+                              <tr key={a.id}>
+                                <td className="fw-medium text-ink">{a.candidate?.fullName}</td>
+                                <td>
+                                  <StatusBadge
+                                    tone={
+                                      a.status === 'COMPLETED'
+                                        ? 'success'
+                                        : a.status === 'IN_PROGRESS'
+                                          ? 'warning'
+                                          : 'terracotta'
+                                    }
+                                  >
+                                    {a.status}
+                                  </StatusBadge>
+                                </td>
+                                <td className="text-taupe">
+                                  {a.dueDate ? new Date(a.dueDate).toLocaleDateString() : '—'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {inspectorTab === 'results' && (
+                  results.length === 0 ? (
+                    <EmptyState title="No submitted results yet" />
+                  ) : (
+                    <div className="table-responsive">
+                      <table className="sa-table">
+                        <thead>
+                          <tr>
+                            <th>Candidate</th>
+                            <th>Marks</th>
+                            <th>Score</th>
+                            <th>Status</th>
+                            <th>Submitted</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {results.map((r) => (
+                            <tr key={r.id}>
+                              <td className="fw-medium text-ink">{r.candidate?.fullName}</td>
+                              <td>{r.score} / {r.maxScore}</td>
+                              <td className="fw-semibold text-ink">{r.percentage}%</td>
+                              <td>
+                                <StatusBadge tone={r.passed ? 'success' : 'error'}>
+                                  {r.passed ? 'Passed' : 'Not Passed'}
+                                </StatusBadge>
+                              </td>
+                              <td className="text-taupe">
+                                {r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )
+                )}
+
+                {inspectorTab === 'questions' && (
+                  <>
+                    <div className="d-flex flex-column gap-2 mb-3">
+                      {(selectedAssessment.questions || []).map((q, idx) => (
+                        <div
+                          key={q.id}
+                          className="p-2 px-3 rounded border d-flex justify-content-between align-items-center gap-2 small"
+                          style={{ borderColor: '#E4DCD0' }}
+                        >
+                          <div>
+                            <strong className="text-ink">Q{idx + 1}.</strong> {q.prompt}{' '}
+                            <StatusBadge tone="neutral" className="ms-1">{q.type}</StatusBadge>
+                            <StatusBadge tone="terracotta" className="ms-1">{q.points} pts</StatusBadge>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-danger-soft"
+                            onClick={() => handleDeleteSingleQuestion(q.id)}
+                            aria-label="Remove question"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <form onSubmit={handleAddSingleQuestion} className="sa-subpanel p-3 row g-2 mx-0">
+                      <div className="col-md-6">
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="New question prompt"
+                          value={newQPrompt}
+                          onChange={(e) => setNewQPrompt(e.target.value)}
+                          minLength={5}
+                          required
+                        />
+                      </div>
+                      <div className="col-md-3">
+                        <select
+                          className="form-select form-select-sm"
+                          value={newQType}
+                          onChange={(e) => setNewQType(e.target.value as any)}
+                        >
+                          <option value="MCQ">MCQ</option>
+                          <option value="SHORT_ANSWER">Short Answer</option>
+                        </select>
+                      </div>
+                      <div className="col-md-3">
+                        <input
+                          type="number"
+                          className="form-control form-control-sm"
+                          value={newQPoints}
+                          onChange={(e) => setNewQPoints(Number(e.target.value))}
+                          placeholder="Marks"
+                        />
+                      </div>
+                      {newQType === 'MCQ' && (
+                        <div className="col-md-6">
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="Options (comma separated)"
+                            value={newQOptions}
+                            onChange={(e) => setNewQOptions(e.target.value)}
+                          />
+                        </div>
+                      )}
+                      <div className={newQType === 'MCQ' ? 'col-md-4' : 'col-md-9'}>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="Correct / Reference answer"
+                          value={newQAnswer}
+                          onChange={(e) => setNewQAnswer(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className={newQType === 'MCQ' ? 'col-md-2' : 'col-md-3'}>
+                        <button type="submit" className="btn btn-sm btn-sage w-100">
+                          Add
+                        </button>
+                      </div>
+                    </form>
+                  </>
+                )}
+
+                {inspectorTab === 'settings' && (
+                  <form onSubmit={handleUpdateAssessmentDetails} className="row g-3">
                     <div className="col-md-6">
+                      <label className="form-label">Title</label>
                       <input
                         type="text"
-                        className="form-control form-control-sm"
+                        className="form-control"
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
                         required
                       />
                     </div>
                     <div className="col-md-3">
+                      <label className="form-label">Duration (min)</label>
                       <input
                         type="number"
-                        className="form-control form-control-sm"
+                        className="form-control"
                         value={editDuration}
                         onChange={(e) => setEditDuration(Number(e.target.value))}
-                        title="Duration (minutes)"
                       />
                     </div>
                     <div className="col-md-3">
+                      <label className="form-label">Pass Score (%)</label>
                       <input
                         type="number"
-                        className="form-control form-control-sm"
+                        className="form-control"
                         value={editPassingScore}
                         onChange={(e) => setEditPassingScore(Number(e.target.value))}
-                        title="Passing score (%)"
                       />
                     </div>
-                    <div className="col-md-9">
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Instructions"
+                    <div className="col-12">
+                      <label className="form-label">Instructions</label>
+                      <textarea
+                        className="form-control"
+                        rows={3}
                         value={editInstructions}
                         onChange={(e) => setEditInstructions(e.target.value)}
                       />
                     </div>
-                    <div className="col-md-3">
-                      <button type="submit" className="btn btn-sm btn-navy w-100">
-                        Update
-                      </button>
-                    </div>
-                  </div>
-                </form>
-
-                {/* Questions Management */}
-                <div className="mb-4">
-                  <h6 className="fw-bold text-navy mb-2">
-                    Questions ({selectedAssessment.questions?.length || 0})
-                  </h6>
-                  <div className="d-flex flex-column gap-2 mb-2">
-                    {(selectedAssessment.questions || []).map((q, idx) => (
-                      <div
-                        key={q.id}
-                        className="p-2 rounded border d-flex justify-content-between align-items-center gap-2 small"
-                      >
-                        <div>
-                          <strong className="text-navy">Q{idx + 1}.</strong> {q.prompt}{' '}
-                          <span className="badge badge-navy ms-1">{q.type}</span>
-                          <span className="badge badge-purple ms-1">{q.points}m</span>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-danger py-0"
-                          onClick={() => handleDeleteSingleQuestion(q.id)}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                  <form onSubmit={handleAddSingleQuestion} className="row g-2 p-2 rounded border bg-light">
-                    <div className="col-md-6">
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="New question prompt..."
-                        value={newQPrompt}
-                        onChange={(e) => setNewQPrompt(e.target.value)}
-                        minLength={5}
-                        required
-                      />
-                    </div>
-                    <div className="col-md-3">
-                      <select
-                        className="form-select form-select-sm"
-                        value={newQType}
-                        onChange={(e) => setNewQType(e.target.value as any)}
-                      >
-                        <option value="MCQ">MCQ</option>
-                        <option value="SHORT_ANSWER">Short Answer</option>
-                      </select>
-                    </div>
-                    <div className="col-md-3">
-                      <input
-                        type="number"
-                        className="form-control form-control-sm"
-                        value={newQPoints}
-                        onChange={(e) => setNewQPoints(Number(e.target.value))}
-                        placeholder="Marks"
-                      />
-                    </div>
-                    {newQType === 'MCQ' && (
-                      <div className="col-md-6">
-                        <input
-                          type="text"
-                          className="form-control form-control-sm"
-                          placeholder="Options (comma separated)"
-                          value={newQOptions}
-                          onChange={(e) => setNewQOptions(e.target.value)}
-                        />
-                      </div>
-                    )}
-                    <div className={newQType === 'MCQ' ? 'col-md-4' : 'col-md-9'}>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Correct / Reference answer"
-                        value={newQAnswer}
-                        onChange={(e) => setNewQAnswer(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className={newQType === 'MCQ' ? 'col-md-2' : 'col-md-3'}>
-                      <button type="submit" className="btn btn-sm btn-purple w-100">
-                        + Add
+                    <div className="col-12">
+                      <button type="submit" className="btn btn-terracotta btn-sm">
+                        Save Changes
                       </button>
                     </div>
                   </form>
-                </div>
-
-                {/* Assign Form */}
-                <form onSubmit={handleAssignCandidate} className="p-3 rounded border bg-light mb-4">
-                  <div className="small fw-bold text-navy mb-2">Assign to Candidate</div>
-                  <div className="row g-2">
-                    <div className="col-md-5">
-                      <select
-                        className="form-select form-select-sm"
-                        value={assignCandidateId}
-                        onChange={(e) => setAssignCandidateId(e.target.value)}
-                        required
-                      >
-                        {candidates.map((cand) => (
-                          <option key={cand.id} value={cand.id}>
-                            {cand.fullName} ({cand.email})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="col-md-3">
-                      <input
-                        type="date"
-                        className="form-control form-control-sm"
-                        value={assignDueDate}
-                        onChange={(e) => setAssignDueDate(e.target.value)}
-                      />
-                    </div>
-                    <div className="col-md-4 d-flex gap-2">
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Optional note"
-                        value={assignNotes}
-                        onChange={(e) => setAssignNotes(e.target.value)}
-                      />
-                      <button type="submit" className="btn btn-sm btn-purple flex-shrink-0">
-                        Assign
-                      </button>
-                    </div>
-                  </div>
-                </form>
-
-                {/* Assignments Table */}
-                <h6 className="fw-bold text-navy mb-2">Assigned Candidates ({assignments.length})</h6>
-                {assignments.length === 0 ? (
-                  <p className="small text-muted mb-4">No candidates assigned to this assessment yet.</p>
-                ) : (
-                  <div className="table-responsive mb-4">
-                    <table className="table table-sm align-middle small">
-                      <thead>
-                        <tr className="text-muted">
-                          <th>Candidate</th>
-                          <th>Status</th>
-                          <th>Due Date</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {assignments.map((a) => (
-                          <tr key={a.id}>
-                            <td className="fw-semibold text-navy">{a.candidate?.fullName}</td>
-                            <td>
-                              <span className="badge badge-purple">{a.status}</span>
-                            </td>
-                            <td className="text-muted">
-                              {a.dueDate ? new Date(a.dueDate).toLocaleDateString() : '—'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {/* Graded Results Table */}
-                <h6 className="fw-bold text-navy mb-2">Submitted Results ({results.length})</h6>
-                {results.length === 0 ? (
-                  <p className="small text-muted mb-0">No graded submissions recorded yet.</p>
-                ) : (
-                  <div className="table-responsive">
-                    <table className="table table-sm align-middle small mb-0">
-                      <thead>
-                        <tr className="text-muted">
-                          <th>Candidate</th>
-                          <th>Marks</th>
-                          <th>Percentage</th>
-                          <th>Outcome</th>
-                          <th>Submitted</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {results.map((r) => (
-                          <tr key={r.id}>
-                            <td className="fw-semibold text-navy">{r.candidate?.fullName}</td>
-                            <td>
-                              {r.score} / {r.maxScore}
-                            </td>
-                            <td className="fw-bold text-purple">{r.percentage}%</td>
-                            <td>
-                              <span className={`badge ${r.passed ? 'bg-success' : 'bg-secondary'}`}>
-                                {r.passed ? 'Passed' : 'Not Passed'}
-                              </span>
-                            </td>
-                            <td className="text-muted">
-                              {r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
                 )}
               </>
             )}

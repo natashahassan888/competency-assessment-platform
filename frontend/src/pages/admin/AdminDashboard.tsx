@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Award, Briefcase, CheckCircle2, Users } from 'lucide-react';
 import { apiClient } from '../../api/client';
+import { EmptyState, LoadingState, StatCard, StatusBadge } from '../../components/ui';
 
 interface AnalyticsData {
   users: { total: number; candidates: number; recruiters: number; admins: number };
@@ -23,77 +25,88 @@ export function AdminDashboard() {
   }, []);
 
   if (!data) {
-    return <div className="py-5 text-center text-muted">Loading platform analytics...</div>;
+    return <LoadingState label="Loading platform overview..." />;
   }
 
   return (
-    <div>
+    <div className="sa-reveal">
       <div className="mb-4">
-        <h3 className="fw-bold text-navy mb-1">Administrator Platform Overview</h3>
-        <p className="text-muted small mb-0">Real-time governance metrics, pass rates, and audit trail.</p>
+        <h2 className="fw-bold text-ink mb-0" style={{ fontSize: '1.55rem' }}>
+          Platform Overview
+        </h2>
       </div>
 
       <div className="row g-3 mb-4">
         <div className="col-sm-6 col-xl-3">
-          <div className="sa-card p-3">
-            <div className="small text-muted fw-semibold">Total Users</div>
-            <div className="fs-2 fw-bold text-navy">{data.users.total}</div>
-            <div className="small text-muted">
-              {data.users.candidates} Candidates • {data.users.recruiters} Recruiters
-            </div>
-          </div>
+          <StatCard
+            icon={<Users size={20} strokeWidth={1.8} />}
+            label="Total Users"
+            value={data.users.total}
+            meta={`${data.users.candidates} Candidates · ${data.users.recruiters} Orgs`}
+          />
         </div>
         <div className="col-sm-6 col-xl-3">
-          <div className="sa-card p-3">
-            <div className="small text-muted fw-semibold">Assessment Pass Rate</div>
-            <div className="fs-2 fw-bold text-purple">{data.assessments.passRate}%</div>
-            <div className="small text-muted">
-              {data.assessments.passedAttempts} / {data.assessments.gradedAttempts} attempts
-            </div>
-          </div>
+          <StatCard
+            icon={<CheckCircle2 size={20} strokeWidth={1.8} />}
+            label="Pass Rate"
+            value={`${data.assessments.passRate}%`}
+            meta={`${data.assessments.passedAttempts} / ${data.assessments.gradedAttempts} attempts`}
+            accent="sage"
+          />
         </div>
         <div className="col-sm-6 col-xl-3">
-          <div className="sa-card p-3">
-            <div className="small text-muted fw-semibold">Active Certificates</div>
-            <div className="fs-2 fw-bold text-navy">{data.certificatesIssued}</div>
-            <div className="small text-muted">Verifiable credentials</div>
-          </div>
+          <StatCard
+            icon={<Award size={20} strokeWidth={1.8} />}
+            label="Certificates Issued"
+            value={data.certificatesIssued}
+            meta="Active credentials"
+          />
         </div>
         <div className="col-sm-6 col-xl-3">
-          <div className="sa-card p-3">
-            <div className="small text-muted fw-semibold">Recruitment Pipeline</div>
-            <div className="fs-2 fw-bold text-navy">{data.jobs.active}</div>
-            <div className="small text-muted">{data.jobs.totalApplications} total applications</div>
-          </div>
+          <StatCard
+            icon={<Briefcase size={20} strokeWidth={1.8} />}
+            label="Active Roles"
+            value={data.jobs.active}
+            meta={`${data.jobs.totalApplications} applications`}
+            accent="sage"
+          />
         </div>
       </div>
 
       <div className="sa-card p-4">
-        <h5 className="fw-bold text-navy mb-3">Recent Platform Audit Logs</h5>
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0 small">
-            <thead>
-              <tr className="text-muted">
-                <th>Action</th>
-                <th>Entity</th>
-                <th>Actor</th>
-                <th>Timestamp</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.recentAudits.map((log) => (
-                <tr key={log.id}>
-                  <td>
-                    <span className="badge badge-purple">{log.action}</span>
-                  </td>
-                  <td className="fw-semibold text-navy">{log.entityType}</td>
-                  <td>{log.actor?.fullName || 'System'}</td>
-                  <td className="text-muted">{new Date(log.createdAt).toLocaleString()}</td>
+        <h5 className="fw-semibold text-ink mb-3" style={{ fontSize: '1.05rem' }}>
+          Platform Activity
+        </h5>
+        {data.recentAudits.length === 0 ? (
+          <EmptyState title="No recent activity recorded" />
+        ) : (
+          <div className="table-responsive">
+            <table className="sa-table">
+              <thead>
+                <tr>
+                  <th>Action</th>
+                  <th>Entity</th>
+                  <th>Actor</th>
+                  <th>Timestamp</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {data.recentAudits.map((log) => (
+                  <tr key={log.id}>
+                    <td>
+                      <StatusBadge tone="terracotta">{log.action}</StatusBadge>
+                    </td>
+                    <td className="fw-medium text-ink">{log.entityType}</td>
+                    <td className="text-taupe">{log.actor?.fullName || 'System'}</td>
+                    <td className="text-taupe">
+                      {new Date(log.createdAt).toLocaleString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

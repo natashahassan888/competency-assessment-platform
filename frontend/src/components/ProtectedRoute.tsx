@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { getDashboardPath, useAuth } from '../context/AuthContext';
 import { UserRole } from '../types';
+import { LoadingState } from './ui';
 
 export function ProtectedRoute({
   children,
@@ -14,10 +15,8 @@ export function ProtectedRoute({
 
   if (loading) {
     return (
-      <div className="d-flex justify-content-center align-items-center min-vh-100">
-        <div className="spinner-border text-purple" role="status">
-          <span className="visually-hidden">Loading...</span>
-        </div>
+      <div className="d-flex justify-content-center align-items-center min-vh-100 bg-cream">
+        <LoadingState label="Checking session..." />
       </div>
     );
   }

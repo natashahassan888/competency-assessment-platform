@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { Assessment, JobApplication, JobPosting } from '../../types';
+import { EmptyState, LoadingState, StatusBadge } from '../../components/ui';
 
 const STATUS_OPTIONS = ['APPLIED', 'SHORTLISTED', 'TESTING', 'INTERVIEW', 'OFFERED', 'REJECTED'] as const;
 
@@ -11,7 +13,6 @@ export function ManageJobsPage() {
   const [applications, setApplications] = useState<JobApplication[]>([]);
   const [loadingApps, setLoadingApps] = useState(false);
 
-  // Form state
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [location, setLocation] = useState('Remote');
@@ -82,24 +83,29 @@ export function ManageJobsPage() {
   };
 
   return (
-    <div>
+    <div className="sa-reveal">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-          <h3 className="fw-bold text-navy mb-1">Job Postings &amp; AI Applicant Ranking</h3>
-          <p className="text-muted small mb-0">Create roles and inspect applicants ranked by Scikit-learn match score.</p>
-        </div>
-        <button className="btn btn-purple" onClick={() => setShowForm((s) => !s)}>
-          <i className={`bi ${showForm ? 'bi-x-lg' : 'bi-plus-lg'} me-1`} />
-          {showForm ? 'Cancel' : 'Post New Job'}
+        <h2 className="fw-bold text-ink mb-0" style={{ fontSize: '1.55rem' }}>
+          Role Postings
+        </h2>
+        <button
+          type="button"
+          className={`btn btn-sm ${showForm ? 'btn-outline-stone' : 'btn-sage'}`}
+          onClick={() => setShowForm((s) => !s)}
+        >
+          {showForm ? <X size={15} /> : <Plus size={15} />}
+          {showForm ? 'Cancel' : 'New Role Posting'}
         </button>
       </div>
 
       {showForm && (
         <div className="sa-card p-4 mb-4">
-          <h5 className="fw-bold text-navy mb-3">Create New Job Posting</h5>
+          <h5 className="fw-semibold text-ink mb-3" style={{ fontSize: '1.08rem' }}>
+            Create Role Posting
+          </h5>
           <form onSubmit={handleCreateJob} className="row g-3">
             <div className="col-md-6">
-              <label className="form-label small fw-semibold">Job Title</label>
+              <label className="form-label">Role Title</label>
               <input
                 type="text"
                 className="form-control"
@@ -109,7 +115,7 @@ export function ManageJobsPage() {
               />
             </div>
             <div className="col-md-3">
-              <label className="form-label small fw-semibold">Location</label>
+              <label className="form-label">Location</label>
               <input
                 type="text"
                 className="form-control"
@@ -118,7 +124,7 @@ export function ManageJobsPage() {
               />
             </div>
             <div className="col-md-3">
-              <label className="form-label small fw-semibold">Employment Type</label>
+              <label className="form-label">Employment Type</label>
               <select
                 className="form-select"
                 value={employmentType}
@@ -132,7 +138,7 @@ export function ManageJobsPage() {
               </select>
             </div>
             <div className="col-12">
-              <label className="form-label small fw-semibold">Required Skills (comma separated)</label>
+              <label className="form-label">Required Skills (comma separated)</label>
               <input
                 type="text"
                 className="form-control"
@@ -142,7 +148,7 @@ export function ManageJobsPage() {
               />
             </div>
             <div className="col-12">
-              <label className="form-label small fw-semibold">Role Description</label>
+              <label className="form-label">Description</label>
               <textarea
                 className="form-control"
                 rows={3}
@@ -153,7 +159,7 @@ export function ManageJobsPage() {
               />
             </div>
             <div className="col-md-3">
-              <label className="form-label small fw-semibold">Min Experience (yrs)</label>
+              <label className="form-label">Min Experience (yrs)</label>
               <input
                 type="number"
                 step="0.5"
@@ -163,7 +169,7 @@ export function ManageJobsPage() {
               />
             </div>
             <div className="col-md-3">
-              <label className="form-label small fw-semibold">Min Readiness (%)</label>
+              <label className="form-label">Min Readiness (%)</label>
               <input
                 type="number"
                 className="form-control"
@@ -172,17 +178,17 @@ export function ManageJobsPage() {
               />
             </div>
             <div className="col-md-3">
-              <label className="form-label small fw-semibold">Salary Range</label>
+              <label className="form-label">Salary Range</label>
               <input
                 type="text"
                 className="form-control"
-                placeholder="$80k - $110k"
+                placeholder="e.g. $80k - $110k"
                 value={salaryRange}
                 onChange={(e) => setSalaryRange(e.target.value)}
               />
             </div>
             <div className="col-md-3">
-              <label className="form-label small fw-semibold">Linked Assessment</label>
+              <label className="form-label">Linked Assessment</label>
               <select
                 className="form-select"
                 value={linkedAssessmentId}
@@ -190,99 +196,118 @@ export function ManageJobsPage() {
               >
                 <option value="">None</option>
                 {assessments.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.title}
-                  </option>
+                  <option key={a.id} value={a.id}>{a.title}</option>
                 ))}
               </select>
             </div>
             <div className="col-12">
-              <button className="btn btn-purple" type="submit">
-                Publish Job
+              <button className="btn btn-terracotta btn-sm" type="submit">
+                Publish Role
               </button>
             </div>
           </form>
         </div>
       )}
 
-      <div className="row g-4">
+      <div className="row g-3">
         <div className="col-lg-5 d-flex flex-column gap-3">
-          {jobs.map((job) => (
-            <div
-              key={job.id}
-              className={`sa-card p-3 ${selectedJob?.id === job.id ? 'border-primary border-2' : ''}`}
-            >
-              <div className="d-flex justify-content-between align-items-start gap-2">
-                <div>
-                  <h6 className="fw-bold text-navy mb-1">{job.title}</h6>
-                  <div className="small text-muted">{job.location} • {job.requiredSkills.join(', ')}</div>
-                </div>
-                <span className={`badge ${job.isActive ? 'bg-success' : 'bg-secondary'}`}>
-                  {job.isActive ? 'Active' : 'Closed'}
-                </span>
-              </div>
-              <div className="d-flex justify-content-between align-items-center mt-3">
-                <button className="btn btn-sm btn-purple" onClick={() => viewApplicants(job)}>
-                  View Ranked Applicants ({job.applicationCount || 0})
-                </button>
-                <button className="btn btn-sm btn-outline-secondary" onClick={() => toggleActive(job)}>
-                  {job.isActive ? 'Close' : 'Reopen'}
-                </button>
-              </div>
+          {jobs.length === 0 ? (
+            <div className="sa-card">
+              <EmptyState title="No role postings yet" />
             </div>
-          ))}
+          ) : (
+            jobs.map((job) => (
+              <div
+                key={job.id}
+                className={`sa-card p-3 ${selectedJob?.id === job.id ? 'sa-card-selected' : ''}`}
+              >
+                <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+                  <div>
+                    <h6 className="fw-semibold text-ink mb-1">{job.title}</h6>
+                    <div className="small text-taupe">{job.location}</div>
+                  </div>
+                  <StatusBadge tone={job.isActive ? 'success' : 'neutral'} dot={job.isActive}>
+                    {job.isActive ? 'Active' : 'Closed'}
+                  </StatusBadge>
+                </div>
+                <div className="d-flex flex-wrap gap-1 my-2">
+                  {job.requiredSkills.map((sk) => (
+                    <span key={sk} className="sa-chip">{sk}</span>
+                  ))}
+                </div>
+                <div className="d-flex justify-content-between align-items-center pt-2 border-top">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-terracotta"
+                    onClick={() => viewApplicants(job)}
+                  >
+                    Applicants ({job.applicationCount || 0})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-stone"
+                    onClick={() => toggleActive(job)}
+                  >
+                    {job.isActive ? 'Close' : 'Reopen'}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
         </div>
 
         <div className="col-lg-7">
           <div className="sa-card p-4 h-100">
             {!selectedJob ? (
-              <div className="text-center text-muted py-5">
-                Select a job on the left to review AI-ranked candidates.
-              </div>
+              <EmptyState
+                title="Select a role posting"
+                description="Review candidates ranked by competency alignment and update application status."
+              />
             ) : loadingApps ? (
-              <div className="text-muted">Loading ranked candidates...</div>
+              <LoadingState label="Loading applicants..." />
             ) : (
               <>
-                <h5 className="fw-bold text-navy mb-3">
-                  Ranked Applicants for {selectedJob.title}
+                <h5 className="fw-semibold text-ink mb-3">
+                  Applicants · {selectedJob.title}
                 </h5>
                 {applications.length === 0 ? (
-                  <div className="text-muted small">No applications received yet.</div>
+                  <EmptyState title="No applications yet" />
                 ) : (
                   <div className="d-flex flex-column gap-3">
                     {applications.map((app) => (
-                      <div className="p-3 rounded-3 border bg-light" key={app.id}>
+                      <div key={app.id} className="sa-subpanel p-3">
                         <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
                           <div>
-                            <div className="fw-bold text-navy">{app.candidate?.fullName}</div>
-                            <div className="small text-muted">
-                              {app.candidate?.email} • Readiness:{' '}
-                              <strong>{Math.round(app.candidate?.candidateProfile?.readinessScore || 0)}%</strong> (
-                              {app.candidate?.candidateProfile?.competencyLevel || 'FOUNDATIONAL'})
+                            <div className="fw-semibold text-ink">{app.candidate?.fullName}</div>
+                            <div className="small text-taupe">
+                              {app.candidate?.email} · Readiness{' '}
+                              <strong className="text-ink">
+                                {Math.round(app.candidate?.candidateProfile?.readinessScore || 0)}%
+                              </strong>{' '}
+                              ({app.candidate?.candidateProfile?.competencyLevel || 'FOUNDATIONAL'})
                             </div>
                           </div>
-                          <span className="badge bg-purple-soft fs-6">{app.matchScore}% AI Fit</span>
+                          <StatusBadge tone="terracotta">{app.matchScore}% match</StatusBadge>
                         </div>
 
                         {app.aiMatchBreakdown && (
-                          <div className="small mt-2">
-                            <div className="text-muted">{app.aiMatchBreakdown.explanation}</div>
-                          </div>
+                          <p className="small text-taupe mt-2 mb-0">
+                            {app.aiMatchBreakdown.explanation}
+                          </p>
                         )}
 
                         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-2 border-top">
-                          <span className="small text-muted">
+                          <span className="small text-taupe">
                             Certificates: {app.candidate?.certificates?.length || 0}
                           </span>
                           <select
                             className="form-select form-select-sm w-auto"
                             value={app.status}
                             onChange={(e) => updateAppStatus(app.id, e.target.value)}
+                            aria-label="Application status"
                           >
                             {STATUS_OPTIONS.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
+                              <option key={st} value={st}>{st}</option>
                             ))}
                           </select>
                         </div>

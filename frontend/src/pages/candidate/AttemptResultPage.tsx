@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { AlertCircle, Award, ArrowLeft } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { AssessmentAttempt } from '../../types';
+import { LoadingState, StatusBadge } from '../../components/ui';
 
 export function AttemptResultPage() {
   const { attemptId } = useParams();
@@ -19,74 +21,101 @@ export function AttemptResultPage() {
   }, [attemptId]);
 
   if (loading) {
-    return <div className="py-5 text-center text-muted">Loading assessment result...</div>;
+    return <LoadingState label="Loading assessment result..." />;
   }
 
   if (error || !attempt) {
-    return <div className="alert alert-danger">{error || 'Result not found.'}</div>;
+    return (
+      <div className="sa-alert sa-alert-error">
+        <AlertCircle size={16} />
+        <span>{error || 'Result not found.'}</span>
+      </div>
+    );
   }
 
   return (
-    <div className="mx-auto sa-reveal" style={{ maxWidth: 900 }}>
+    <div className="mx-auto sa-reveal" style={{ maxWidth: 860 }}>
+      <div className="mb-3">
+        <Link to="/candidate" className="small text-taupe text-decoration-none d-inline-flex align-items-center gap-1">
+          <ArrowLeft size={14} />
+          Back to Dashboard
+        </Link>
+      </div>
+
       <div className="sa-card p-4 p-md-5 mb-4">
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
           <div>
-            <span className={`badge fs-6 mb-2 ${attempt.passed ? 'bg-success' : 'bg-secondary'}`}>
-              {attempt.passed ? 'PASSED — ELIGIBLE FOR CERTIFICATION' : 'BELOW PASSING THRESHOLD'}
-            </span>
-            <h3 className="fw-bold text-navy mb-0">{attempt.assessment?.title}</h3>
-            <small className="text-muted">
-              Submitted: {attempt.submittedAt ? new Date(attempt.submittedAt).toLocaleString() : '—'}
-            </small>
+            <StatusBadge tone={attempt.passed ? 'success' : 'error'} className="mb-2">
+              {attempt.passed ? 'Passed' : 'Not Passed'}
+            </StatusBadge>
+            <h2 className="fw-bold text-ink mb-1" style={{ fontSize: '1.5rem' }}>
+              {attempt.assessment?.title}
+            </h2>
+            <div className="small text-taupe">
+              Submitted {attempt.submittedAt ? new Date(attempt.submittedAt).toLocaleString() : '—'}
+            </div>
           </div>
-          <div className="text-end">
-            <div className="h2 fw-bold text-purple mb-0">{attempt.percentage}%</div>
-            <small className="text-muted">
+          <div className="text-sm-end">
+            <div className="fw-bold text-terracotta lh-1" style={{ fontSize: '2.2rem' }}>
+              {attempt.percentage}%
+            </div>
+            <div className="small text-taupe mt-1">
               {attempt.score} / {attempt.maxScore} marks
-            </small>
+            </div>
           </div>
         </div>
 
         {attempt.certificate && (
-          <div className="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-              <div className="fw-bold">Certificate Issued: {attempt.certificate.certificateCode}</div>
-              <div className="small">Standing: {attempt.certificate.competencyTier}</div>
+          <div className="sa-alert sa-alert-success justify-content-between flex-wrap align-items-center mt-3">
+            <div className="d-flex align-items-center gap-2">
+              <Award size={18} />
+              <div>
+                <div className="fw-semibold">Certificate Issued: {attempt.certificate.certificateCode}</div>
+                <div className="small">Standing: {attempt.certificate.competencyTier}</div>
+              </div>
             </div>
-            <Link to={`/verify/${attempt.certificate.certificateCode}`} className="btn btn-sm btn-success">
+            <Link to={`/verify/${attempt.certificate.certificateCode}`} className="btn btn-sm btn-sage">
               Verify Credential
             </Link>
           </div>
         )}
+
+        {attempt.aiAnalysis && (
+          <div className="sa-subpanel p-3 mt-3 small">
+            <div className="fw-semibold text-ink mb-1">
+              Competency Level: {attempt.aiAnalysis.competency_level} · Readiness: {attempt.aiAnalysis.readiness_score}%
+            </div>
+            <div className="text-taupe">{attempt.aiAnalysis.summary}</div>
+          </div>
+        )}
       </div>
 
-      <h5 className="fw-bold text-navy mb-3">Question Breakdown</h5>
+      <h5 className="fw-semibold text-ink mb-3" style={{ fontSize: '1.08rem' }}>
+        Question Breakdown
+      </h5>
       <div className="d-flex flex-column gap-3 mb-4">
         {(attempt.answers || []).map((ans, idx) => (
           <div className="sa-card p-4" key={ans.id}>
             <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
-              <div className="fw-semibold text-navy">
+              <div className="fw-semibold text-ink">
                 Q{idx + 1}. {ans.question?.prompt}
               </div>
-              <span className={`badge ${ans.isCorrect ? 'bg-success' : 'bg-warning text-dark'}`}>
-                {ans.earnedPoints} / {ans.question?.points} marks
-              </span>
+              <StatusBadge tone={ans.isCorrect ? 'success' : 'warning'}>
+                {ans.earnedPoints} / {ans.question?.points}
+              </StatusBadge>
             </div>
-            <div className="small text-muted mb-2">
-              <strong>Your Answer:</strong> {ans.selectedOption || ans.textResponse || '(No response)'}
+            <div className="small text-taupe mb-2">
+              <strong className="text-ink">Your Answer:</strong>{' '}
+              {ans.selectedOption || ans.textResponse || '(No response)'}
             </div>
             {ans.aiFeedback && (
-              <div className="p-2 rounded bg-light border small">
-                <div className="text-purple fw-semibold">{ans.aiFeedback.feedback}</div>
+              <div className="sa-subpanel p-2 px-3 small">
+                <div className="text-sage fw-medium">{ans.aiFeedback.feedback}</div>
               </div>
             )}
           </div>
         ))}
       </div>
-
-      <Link to="/candidate" className="btn btn-navy">
-        Back to Dashboard
-      </Link>
     </div>
   );
 }

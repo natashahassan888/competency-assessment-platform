@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AlertCircle, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import {
   AiCompetencyMatchResponse,
@@ -7,6 +8,7 @@ import {
   CandidateCompetency,
   Competency,
 } from '../../types';
+import { EmptyState, LoadingState, StatusBadge } from '../../components/ui';
 
 export function CompetencyProfilePage() {
   const [competencies, setCompetencies] = useState<Competency[]>([]);
@@ -54,7 +56,7 @@ export function CompetencyProfilePage() {
     } catch (err: any) {
       setAiError(
         err.response?.data?.message ||
-          'Could not reach the local Sentence Transformers AI service. Ensure ai-service is running on port 8000.',
+          'Could not reach the semantic AI service. Ensure ai-service is running on port 8000.',
       );
     } finally {
       setRunningAi(false);
@@ -80,7 +82,7 @@ export function CompetencyProfilePage() {
     });
     setEvidenceSummary('');
     setRelatedSkillsText('');
-    setSaveMessage('Competency evidence saved. Re-running semantic matching...');
+    setSaveMessage('Competency evidence saved.');
     await loadCompetencyData();
     await runAiAnalysis();
   };
@@ -94,30 +96,40 @@ export function CompetencyProfilePage() {
   return (
     <div className="sa-reveal">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <div>
-          <h3 className="fw-bold text-navy mb-1">Competencies &amp; Semantic AI Analysis</h3>
-          <p className="text-muted small mb-0">
-            Associate your skills and experience with defined competencies, inspect Sentence Transformer (all-MiniLM-L6-v2)
-            alignment scores, and view assessments recommended for your gaps.
-          </p>
-        </div>
-        <button className="btn btn-purple" onClick={runAiAnalysis} disabled={runningAi}>
-          {runningAi ? 'Analyzing Embeddings...' : 'Refresh Semantic Match'}
+        <h2 className="fw-bold text-ink mb-0" style={{ fontSize: '1.55rem' }}>
+          Competencies &amp; AI Match
+        </h2>
+        <button className="btn btn-terracotta btn-sm" onClick={runAiAnalysis} disabled={runningAi}>
+          <RefreshCw size={15} className={runningAi ? 'sa-spin' : ''} />
+          {runningAi ? 'Analyzing...' : 'Refresh Match'}
         </button>
       </div>
 
-      {saveMessage && <div className="alert alert-success py-2 small">{saveMessage}</div>}
-      {aiError && <div className="alert alert-warning py-2 small">{aiError}</div>}
+      {saveMessage && (
+        <div className="sa-alert sa-alert-success mb-3">
+          <CheckCircle2 size={16} className="flex-shrink-0 mt-1" />
+          <span>{saveMessage}</span>
+        </div>
+      )}
+      {aiError && (
+        <div className="sa-alert sa-alert-warning mb-3">
+          <AlertCircle size={16} className="flex-shrink-0 mt-1" />
+          <span>{aiError}</span>
+        </div>
+      )}
 
-      {/* Associate Competency Evidence Form */}
-      <div className="row g-4 mb-4">
+      {/* Associate Form + Documented Evidence */}
+      <div className="row g-3 mb-4">
         <div className="col-lg-5">
           <div className="sa-card p-4 h-100">
-            <h5 className="fw-bold text-navy mb-3">Associate Skills &amp; Evidence</h5>
+            <h5 className="fw-semibold text-ink mb-3" style={{ fontSize: '1.05rem' }}>
+              Add Competency Evidence
+            </h5>
             <form onSubmit={handleAssociate} className="d-flex flex-column gap-3">
               <div>
-                <label className="form-label small fw-semibold text-navy">Competency</label>
+                <label htmlFor="comp-select" className="form-label">Competency</label>
                 <select
+                  id="comp-select"
                   className="form-select"
                   value={selectedCompId}
                   onChange={(e) => setSelectedCompId(e.target.value)}
@@ -131,8 +143,9 @@ export function CompetencyProfilePage() {
                 </select>
               </div>
               <div>
-                <label className="form-label small fw-semibold text-navy">Self-Assessed Level</label>
+                <label htmlFor="comp-level" className="form-label">Self-Assessed Level</label>
                 <select
+                  id="comp-level"
                   className="form-select"
                   value={selfLevel}
                   onChange={(e) => setSelfLevel(e.target.value as any)}
@@ -143,28 +156,30 @@ export function CompetencyProfilePage() {
                 </select>
               </div>
               <div>
-                <label className="form-label small fw-semibold text-navy">Related Skills (comma separated)</label>
+                <label htmlFor="comp-skills" className="form-label">Related Skills</label>
                 <input
+                  id="comp-skills"
                   type="text"
                   className="form-control"
-                  placeholder="e.g. PostgreSQL, TypeORM, Indexing"
+                  placeholder="PostgreSQL, TypeORM, Indexing"
                   value={relatedSkillsText}
                   onChange={(e) => setRelatedSkillsText(e.target.value)}
                 />
               </div>
               <div>
-                <label className="form-label small fw-semibold text-navy">Experience / Evidence Summary</label>
+                <label htmlFor="comp-evidence" className="form-label">Evidence Summary</label>
                 <textarea
+                  id="comp-evidence"
                   className="form-control"
                   rows={3}
-                  placeholder="Describe concrete projects, coursework, or technical evidence..."
+                  placeholder="Projects, coursework, or technical evidence..."
                   value={evidenceSummary}
                   onChange={(e) => setEvidenceSummary(e.target.value)}
                   required
                 />
               </div>
-              <button type="submit" className="btn btn-navy" disabled={!selectedCompId}>
-                Save Competency Evidence
+              <button type="submit" className="btn btn-sage align-self-start" disabled={!selectedCompId}>
+                Save Evidence
               </button>
             </form>
           </div>
@@ -172,37 +187,45 @@ export function CompetencyProfilePage() {
 
         <div className="col-lg-7">
           <div className="sa-card p-4 h-100">
-            <h5 className="fw-bold text-navy mb-3">
-              My Documented Competency Evidence ({myAssociations.length})
-            </h5>
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <h5 className="fw-semibold text-ink mb-0" style={{ fontSize: '1.05rem' }}>
+                Documented Evidence
+              </h5>
+              <StatusBadge tone="neutral">{myAssociations.length}</StatusBadge>
+            </div>
             {loading ? (
-              <div className="text-muted small">Loading competency associations...</div>
+              <LoadingState label="Loading evidence..." />
             ) : myAssociations.length === 0 ? (
-              <div className="text-muted small">
-                No competency evidence linked yet. Use the form on the left to map your skills and experience.
-              </div>
+              <EmptyState
+                title="No evidence linked yet"
+                description="Use the form to map your skills and experience to competencies."
+              />
             ) : (
               <div className="d-flex flex-column gap-3">
                 {myAssociations.map((assoc) => (
-                  <div className="p-3 rounded border bg-light" key={assoc.id}>
+                  <div
+                    key={assoc.id}
+                    className="p-3 rounded border"
+                    style={{ borderColor: '#E4DCD0', backgroundColor: '#FAF8F4' }}
+                  >
                     <div className="d-flex justify-content-between align-items-start gap-2">
                       <div>
-                        <div className="fw-bold text-navy">{assoc.competency?.name}</div>
-                        <span className="badge badge-purple mt-1">{assoc.selfLevel}</span>
+                        <div className="fw-semibold text-ink">{assoc.competency?.name}</div>
+                        <StatusBadge tone="sage" className="mt-1">{assoc.selfLevel}</StatusBadge>
                       </div>
                       <button
-                        className="btn btn-sm btn-outline-danger"
+                        type="button"
+                        className="btn btn-sm btn-outline-danger-soft"
                         onClick={() => handleRemoveAssociation(assoc.id)}
+                        aria-label={`Remove ${assoc.competency?.name}`}
                       >
-                        Remove
+                        <Trash2 size={14} />
                       </button>
                     </div>
-                    <p className="small text-secondary mt-2 mb-2">{assoc.evidenceSummary}</p>
+                    <p className="small text-taupe mt-2 mb-2">{assoc.evidenceSummary}</p>
                     <div className="d-flex flex-wrap gap-1">
                       {(assoc.relatedSkills || []).map((sk) => (
-                        <span key={sk} className="badge badge-navy">
-                          {sk}
-                        </span>
+                        <span key={sk} className="sa-chip">{sk}</span>
                       ))}
                     </div>
                   </div>
@@ -213,22 +236,22 @@ export function CompetencyProfilePage() {
         </div>
       </div>
 
-      {/* Semantic AI Competency Match Results */}
+      {/* Semantic Match Breakdown */}
       {matchResult && (
         <div className="sa-card p-4 mb-4">
-          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
             <div>
-              <h5 className="fw-bold text-navy mb-1">
-                Semantic Competency Match &amp; Gap Breakdown
+              <h5 className="fw-semibold text-ink mb-1" style={{ fontSize: '1.05rem' }}>
+                Competency Alignment &amp; Gaps
               </h5>
-              <div className="small text-muted">{matchResult.summary}</div>
+              <div className="small text-taupe">{matchResult.summary}</div>
             </div>
-            <div className="text-end">
-              <span className="badge badge-purple px-3 py-2">
-                Model: {matchResult.model_name}
-              </span>
-              <div className="small text-navy fw-semibold mt-1">
-                Mean Semantic Alignment: {matchResult.overall_alignment_score}%
+            <div className="text-sm-end">
+              <div className="fw-semibold text-ink">
+                Alignment: <span className="text-terracotta">{matchResult.overall_alignment_score}%</span>
+              </div>
+              <div className="text-taupe" style={{ fontSize: '0.76rem' }}>
+                {matchResult.model_name}
               </div>
             </div>
           </div>
@@ -236,44 +259,49 @@ export function CompetencyProfilePage() {
           <div className="row g-3">
             {[...matchResult.matched_competencies, ...matchResult.competency_gaps].map((item) => (
               <div className="col-md-6" key={item.competency_id}>
-                <div className="p-3 rounded border h-100">
+                <div className="p-3 rounded border h-100" style={{ borderColor: '#E4DCD0' }}>
                   <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <div>
-                      <div className="fw-bold text-navy">{item.competency_name}</div>
-                      <small className="text-muted">{item.category}</small>
+                      <div className="fw-semibold text-ink">{item.competency_name}</div>
+                      <small className="text-taupe">{item.category}</small>
                     </div>
-                    <span
-                      className={`badge ${
+                    <StatusBadge
+                      tone={
                         item.status === 'STRONG_MATCH'
-                          ? 'bg-success'
+                          ? 'success'
                           : item.status === 'PARTIAL_MATCH'
-                            ? 'bg-warning text-dark'
-                            : 'bg-danger'
-                      }`}
+                            ? 'warning'
+                            : 'error'
+                      }
                     >
-                      {item.status.replace('_', ' ')} ({item.similarity_score}%)
-                    </span>
+                      {item.similarity_score}%
+                    </StatusBadge>
                   </div>
 
                   <div className="sa-meter mb-2">
-                    <div className="sa-meter-fill" style={{ width: `${item.similarity_score}%` }} />
+                    <div
+                      className={`sa-meter-fill ${item.status === 'STRONG_MATCH' ? 'sage' : ''}`}
+                      style={{ width: `${item.similarity_score}%` }}
+                    />
                   </div>
 
-                  <p className="small text-secondary mb-2">{item.explanation}</p>
+                  <p className="small text-taupe mb-2">{item.explanation}</p>
 
                   {item.matched_evidence.length > 0 && (
-                    <div className="small mb-1">
-                      <strong className="text-navy">Related Evidence:</strong>{' '}
-                      {item.matched_evidence.map((ev) => `${ev.label} (${ev.similarity}%)`).join(' • ')}
+                    <div className="small mb-2 text-ink">
+                      <span className="fw-semibold">Evidence:</span>{' '}
+                      <span className="text-taupe">
+                        {item.matched_evidence.map((ev) => `${ev.label} (${ev.similarity}%)`).join(' · ')}
+                      </span>
                     </div>
                   )}
 
                   {item.missing_requirements.length > 0 && (
-                    <div className="d-flex flex-wrap gap-1 mt-2">
+                    <div className="d-flex flex-wrap gap-1 mt-1">
                       {item.missing_requirements.map((req) => (
-                        <span key={req} className="badge bg-danger-subtle text-danger">
-                          Gap: {req}
-                        </span>
+                        <StatusBadge key={req} tone="error">
+                          {req}
+                        </StatusBadge>
                       ))}
                     </div>
                   )}
@@ -284,50 +312,44 @@ export function CompetencyProfilePage() {
         </div>
       )}
 
-      {/* AI Assessment Recommendations */}
+      {/* Recommended Assessments */}
       {recommendations && (
         <div className="sa-card p-4">
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <div>
-              <h5 className="fw-bold text-navy mb-1">
-                AI-Recommended Assessments Based on Your Gaps
-              </h5>
-              <small className="text-muted">
-                Ranked from real published, uncompleted assessments in PostgreSQL using {recommendations.model_name}.
-              </small>
-            </div>
-          </div>
-
+          <h5 className="fw-semibold text-ink mb-3" style={{ fontSize: '1.05rem' }}>
+            Recommended Assessments
+          </h5>
           {recommendations.recommendations.length === 0 ? (
-            <div className="text-muted small">
-              {recommendations.message || 'No eligible published assessments left to recommend.'}
-            </div>
+            <EmptyState
+              title="No remaining recommendations"
+              description={recommendations.message || 'No eligible published assessments left to recommend.'}
+            />
           ) : (
             <div className="row g-3">
               {recommendations.recommendations.map((rec) => (
                 <div className="col-md-6" key={rec.assessment_id}>
-                  <div className="p-3 rounded border bg-light h-100 d-flex flex-column justify-content-between">
+                  <div
+                    className="p-3 rounded border h-100 d-flex flex-column justify-content-between"
+                    style={{ borderColor: '#E4DCD0', backgroundColor: '#FAF8F4' }}
+                  >
                     <div>
                       <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
-                        <h6 className="fw-bold text-navy mb-0">{rec.title}</h6>
-                        <span className="badge badge-purple">{rec.relevance_score}% Relevance</span>
+                        <h6 className="fw-semibold text-ink mb-0">{rec.title}</h6>
+                        <StatusBadge tone="terracotta">{rec.relevance_score}%</StatusBadge>
                       </div>
-                      <p className="small text-secondary mb-2">{rec.reason}</p>
+                      <p className="small text-taupe mb-2">{rec.reason}</p>
                       {rec.matched_gaps.length > 0 && (
                         <div className="d-flex flex-wrap gap-1 mb-3">
                           {rec.matched_gaps.map((g) => (
-                            <span key={g} className="badge badge-navy">
-                              Targets: {g}
-                            </span>
+                            <span key={g} className="sa-chip">{g}</span>
                           ))}
                         </div>
                       )}
                     </div>
                     <Link
                       to={`/candidate/assessments/${rec.assessment_id}/take`}
-                      className="btn btn-sm btn-purple align-self-start"
+                      className="btn btn-sm btn-terracotta align-self-start"
                     >
-                      Start Recommended Assessment
+                      Start Assessment
                     </Link>
                   </div>
                 </div>
@@ -336,6 +358,11 @@ export function CompetencyProfilePage() {
           )}
         </div>
       )}
+
+      <style>{`
+        @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .sa-spin { animation: saSpin 0.8s linear infinite; }
+      `}</style>
     </div>
   );
 }

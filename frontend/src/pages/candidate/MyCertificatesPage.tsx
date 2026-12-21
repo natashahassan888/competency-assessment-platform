@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Award, ExternalLink, Printer } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { Certificate } from '../../types';
+import { EmptyState, LoadingState, StatusBadge } from '../../components/ui';
 
 export function MyCertificatesPage() {
   const [certs, setCerts] = useState<Certificate[]>([]);
@@ -15,65 +17,87 @@ export function MyCertificatesPage() {
   }, []);
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-4 no-print">
-        <div>
-          <h3 className="fw-bold text-navy mb-1">My Verified Certificates</h3>
-          <p className="text-muted small mb-0">
-            Share your verification code with employers or print an official competency credential.
-          </p>
-        </div>
+    <div className="sa-reveal">
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 no-print">
+        <h2 className="fw-bold text-ink mb-0" style={{ fontSize: '1.55rem' }}>
+          Certificates
+        </h2>
         {certs.length > 0 && (
-          <button className="btn btn-outline-navy" onClick={() => window.print()}>
-            <i className="bi bi-printer me-2" />
-            Print Page
+          <button type="button" className="btn btn-outline-stone btn-sm" onClick={() => window.print()}>
+            <Printer size={15} />
+            Print / Save PDF
           </button>
         )}
       </div>
 
       {loading ? (
-        <div className="text-center py-5 text-muted">Loading certificates...</div>
+        <LoadingState label="Loading certificates..." />
       ) : certs.length === 0 ? (
-        <div className="sa-card p-5 text-center">
-          <i className="bi bi-award fs-1 text-purple mb-2 d-block" />
-          <h5 className="fw-bold text-navy">No Certificates Yet</h5>
-          <p className="text-muted small">Pass any published competency assessment to automatically earn one.</p>
-          <Link to="/candidate/assessments" className="btn btn-purple">
-            Browse Assessments
-          </Link>
+        <div className="sa-card">
+          <EmptyState
+            icon={<Award size={24} />}
+            title="No certificates yet"
+            description="Pass any published competency assessment to automatically earn a verifiable credential."
+            action={
+              <Link to="/candidate/assessments" className="btn btn-terracotta btn-sm">
+                Browse Assessments
+              </Link>
+            }
+          />
         </div>
       ) : (
-        <div className="row g-4">
+        <div className="row g-3">
           {certs.map((cert) => (
             <div className="col-lg-6" key={cert.id}>
-              <div className="certificate-frame p-4 p-md-5 h-100 d-flex flex-column justify-content-between">
-                <div>
-                  <div className="d-flex justify-content-between align-items-center mb-3">
-                    <span className="badge badge-purple">{cert.competencyTier}</span>
-                    <span className={`badge ${cert.isRevoked ? 'bg-danger' : 'bg-success'}`}>
-                      {cert.isRevoked ? 'REVOKED' : 'VERIFIED'}
-                    </span>
+              <div className="certificate-frame h-100 d-flex flex-column">
+                <div className="certificate-frame-header d-flex justify-content-between align-items-center gap-2">
+                  <div className="d-flex align-items-center gap-2">
+                    <Award size={17} className="text-terracotta" />
+                    <span className="fw-semibold text-ink small">{cert.competencyTier}</span>
                   </div>
-                  <small className="text-uppercase text-muted fw-semibold">Certificate of Competency</small>
-                  <h4 className="fw-bold text-navy mt-1 mb-2">{cert.title}</h4>
-                  <p className="small text-muted mb-3">
-                    Awarded to <strong className="text-navy">{cert.candidate?.fullName}</strong> for achieving{' '}
-                    <strong className="text-purple">{cert.scorePercentage}%</strong> on{' '}
-                    {cert.assessment?.title}.
-                  </p>
+                  <StatusBadge tone={cert.isRevoked ? 'error' : 'success'}>
+                    {cert.isRevoked ? 'Revoked' : 'Verified'}
+                  </StatusBadge>
                 </div>
 
-                <div className="border-top pt-3 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                <div className="p-4 flex-grow-1 d-flex flex-column justify-content-between">
                   <div>
-                    <div className="text-muted">Code: <code>{cert.certificateCode}</code></div>
-                    <div className="text-muted">Issued: {new Date(cert.issuedAt).toLocaleDateString()}</div>
+                    <h5 className="fw-bold text-ink mb-3">{cert.title}</h5>
+                    <dl className="certificate-kv mb-0 small">
+                      <dt className="text-taupe fw-medium">Holder</dt>
+                      <dd className="fw-semibold text-ink mb-0">{cert.candidate?.fullName}</dd>
+
+                      <dt className="text-taupe fw-medium">Assessment</dt>
+                      <dd className="text-ink mb-0">{cert.assessment?.title}</dd>
+
+                      <dt className="text-taupe fw-medium">Score</dt>
+                      <dd className="fw-semibold text-ink mb-0">{cert.scorePercentage}%</dd>
+
+                      <dt className="text-taupe fw-medium">Issued</dt>
+                      <dd className="text-ink mb-0">
+                        {new Date(cert.issuedAt).toLocaleDateString('en-GB', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </dd>
+
+                      <dt className="text-taupe fw-medium">Certificate ID</dt>
+                      <dd className="mb-0">
+                        <span className="sa-code">{cert.certificateCode}</span>
+                      </dd>
+                    </dl>
                   </div>
-                  <Link
-                    to={`/verify/${cert.certificateCode}`}
-                    className="btn btn-sm btn-outline-purple no-print"
-                  >
-                    Public Verification Link
-                  </Link>
+
+                  <div className="d-flex justify-content-end mt-4 pt-3 border-top no-print">
+                    <Link
+                      to={`/verify/${cert.certificateCode}`}
+                      className="btn btn-sm btn-outline-stone"
+                    >
+                      <ExternalLink size={14} />
+                      Verify Link
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>
