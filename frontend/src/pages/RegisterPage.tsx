@@ -1,264 +1,241 @@
-import { Identity } from '../components/Identity';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Eye, EyeOff, Loader2, X } from 'lucide-react';
+import { Identity } from '../components/Identity';
+import { SkillPicker } from '../components/SkillPicker';
 import { getDashboardPath, useAuth } from '../context/AuthContext';
-import { BrandLogo } from '../components/BrandLogo';
+import { fieldError } from '../fields';
+import { ArrowRight, Check } from 'lucide-react';
 
+// Keep the first two steps in memory. Create the account only once.
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
-
-  const [role, setRole] = useState<'CANDIDATE' | 'RECRUITER'>('CANDIDATE');
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [companyName, setCompanyName] = useState('');
-  const [headline, setHeadline] = useState('');
+  const [step, go] = useState(0);
+  const [recruiter, choose] = useState(false);
+  const [fields, update] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    confirm: '',
+    headline: '',
+    companyName: '',
+  });
   const [skills, setSkills] = useState<string[]>([]);
-  const [skillDraft, setSkillDraft] = useState('');
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const commitSkill = (raw: string) => {
-    const parts = raw
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s && !skills.includes(s));
-    if (parts.length > 0) {
-      setSkills((prev) => [...prev, ...parts]);
+  const [draft, setDraft] = useState('');
+  const [error, showError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [visible, reveal] = useState(false);
+  const steps = ['Account', recruiter ? 'Organisation' : 'Profile', 'Review'];
+  const selected = draft.trim() ? [...skills, draft.trim()] : skills;
+  const { fullName, email, password, confirm, headline, companyName } = fields;
+  function problem(key: keyof typeof fields) {
+    if (key === 'confirm') return confirm !== password ? 'Passwords must match.' : '';
+    return fieldError(key, fields[key], true);
+  }
+  function input(key: keyof typeof fields, label: string, limit: number) {
+    const secret = key === 'password' || key === 'confirm';
+    return (
+      <label className="form-label w-100 mb-3">
+        {label}
+        <input
+          className="form-control mt-1"
+          value={fields[key]}
+          maxLength={limit}
+          autoComplete={
+            secret ? 'new-password' : key === 'email' ? 'email' : key === 'fullName' ? 'name' : 'off'
+          }
+          type={secret && !visible ? 'password' : key === 'email' ? 'email' : 'text'}
+          onChange={(e) => {
+            update({ ...fields, [key]: e.target.value });
+            showError('');
+          }}
+        />
+        {fields[key] && problem(key) && <small className="text-danger">{problem(key)}</small>}
+      </label>
+    );
+  }
+  function advance() {
+    let message =
+      step === 0
+        ? problem('fullName') || problem('email') || problem('password') || problem('confirm')
+        : recruiter
+          ? problem('companyName')
+          : problem('headline') || fieldError('skills', selected);
+    showError(message);
+    if (message) return;
+    if (step === 1 && !recruiter) {
+      setSkills(selected);
+      setDraft('');
     }
-    setSkillDraft('');
-  };
-
-  const handleSkillKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault();
-      commitSkill(skillDraft);
-    }
-  };
-
-  const removeSkill = (target: string) => {
-    setSkills((prev) => prev.filter((s) => s !== target));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSubmitting(true);
+    go(step + 1);
+  }
+  async function finish() {
+    if (busy) return;
+    setBusy(true);
     try {
-      const pendingSkills = skillDraft
-        .split(',')
-        .map((s) => s.trim())
-        .filter((s) => s && !skills.includes(s));
-      const finalSkills = [...skills, ...pendingSkills];
-
       const user = await register({
+        fullName,
         email,
         password,
-        fullName,
-        role,
-        companyName: role === 'RECRUITER' ? companyName : undefined,
-        headline: role === 'CANDIDATE' ? headline : undefined,
-        skills: role === 'CANDIDATE' ? finalSkills : undefined,
+        role: recruiter ? 'RECRUITER' : 'CANDIDATE',
+        ...(recruiter ? { companyName } : { headline: headline.trim(), skills }),
       });
       navigate(getDashboardPath(user.role));
-    } catch (err: any) {
-      const msg = err.response?.data?.message;
-      setError(Array.isArray(msg) ? msg.join(', ') : msg || err.message || 'Registration failed.');
+    } catch (e: any) {
+      if (e.message === 'Account awaiting administrator approval.') go(3);
+      else
+        showError(
+          [e.response?.data?.message || 'Could not register. Check your connection.'].flat().join(' '),
+        );
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
-  };
-
+  }
   return (
     <div className="entry">
       <Identity />
       <main className="entry-body sa-reveal">
-        <div className="sa-auth-card p-4 p-md-5">
-          <h1 className="fw-bold text-ink text-center mb-3" style={{ fontSize: '1.45rem' }}>
-            Create Account
-          </h1>
-
-          <div className="sa-segmented mb-4" role="tablist" aria-label="Account type">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === 'CANDIDATE'}
-              className={`sa-segmented-btn ${role === 'CANDIDATE' ? 'active' : ''}`}
-              onClick={() => setRole('CANDIDATE')}
-            >
-              Candidate
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === 'RECRUITER'}
-              className={`sa-segmented-btn ${role === 'RECRUITER' ? 'active' : ''}`}
-              onClick={() => setRole('RECRUITER')}
-            >
-              Organization / Recruiter
-            </button>
-          </div>
-
-          {error && (
-            <div className="sa-alert sa-alert-error mb-3" role="alert">
-              <AlertCircle size={16} className="flex-shrink-0 mt-1" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="d-flex flex-column gap-3">
-            <div>
-              <label htmlFor="reg-name" className="form-label">
-                Full Name
-              </label>
-              <input
-                id="reg-name"
-                type="text"
-                className="form-control"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Your full name"
-                required
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reg-email" className="form-label">
-                Email Address
-              </label>
-              <input
-                id="reg-email"
-                type="email"
-                className="form-control"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                autoComplete="email"
-                required
-              />
-            </div>
-
-            <div>
-              <label htmlFor="reg-password" className="form-label">
-                Password
-              </label>
-              <div className="position-relative">
-                <input
-                  id="reg-password"
-                  type={showPassword ? 'text' : 'password'}
-                  className="form-control pe-5"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
-                  minLength={6}
-                  autoComplete="new-password"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((s) => !s)}
-                  className="btn btn-sm position-absolute top-50 end-0 translate-middle-y me-1 p-1 border-0 bg-transparent text-taupe"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </div>
-            </div>
-
-            {role === 'CANDIDATE' ? (
-              <>
-                <div>
-                  <label htmlFor="reg-headline" className="form-label">
-                    Headline
-                  </label>
-                  <input
-                    id="reg-headline"
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g. Full-Stack Developer"
-                    value={headline}
-                    onChange={(e) => setHeadline(e.target.value)}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="reg-skills" className="form-label">
-                    Skills
-                  </label>
+        <div className="sa-auth-card p-4 p-md-5 w-100">
+          {step === 3 ? (
+            <>
+              <Check />
+              <h2>Account awaiting approval</h2>
+              <Link to="/login">Return to sign in</Link>
+            </>
+          ) : (
+            <>
+              <div className="d-flex gap-2 mb-4">
+                {steps.map((s, i) => (
                   <div
-                    className="form-control d-flex flex-wrap gap-1 align-items-center"
-                    style={{ minHeight: 42, padding: '0.35rem 0.5rem' }}
+                    key={s}
+                    aria-current={i === step ? 'step' : undefined}
+                    className="flex-fill small pt-2"
+                    style={{ borderTop: '4px solid ' + (step >= i ? '#385a53' : '#ded6c9') }}
                   >
-                    {skills.map((skill) => (
-                      <span key={skill} className="sa-chip">
-                        {skill}
+                    {i + 1}. {s}
+                  </div>
+                ))}
+              </div>
+              <h1 className="h3 mb-4">
+                {
+                  ['Create account', recruiter ? 'Your organisation' : 'Your profile', 'Review details'][
+                    step
+                  ]
+                }
+              </h1>
+              <form
+                noValidate
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (step === 2) void finish();
+                  else advance();
+                }}
+              >
+                {step === 0 && (
+                  <>
+                    <div className="d-flex gap-2 mb-3">
+                      {['Candidate', 'Recruiter'].map((s, i) => (
                         <button
                           type="button"
-                          onClick={() => removeSkill(skill)}
-                          className="border-0 bg-transparent p-0 d-inline-flex text-taupe"
-                          aria-label={`Remove ${skill}`}
+                          className={
+                            'btn flex-fill ' + (recruiter === !!i ? 'btn-sage' : 'btn-outline-stone')
+                          }
+                          key={s}
+                          aria-pressed={recruiter === !!i}
+                          onClick={() => choose(!!i)}
                         >
-                          <X size={12} />
+                          {s}
                         </button>
-                      </span>
-                    ))}
-                    <input
-                      id="reg-skills"
-                      type="text"
-                      value={skillDraft}
-                      onChange={(e) => setSkillDraft(e.target.value)}
-                      onKeyDown={handleSkillKeyDown}
-                      onBlur={() => skillDraft.trim() && commitSkill(skillDraft)}
-                      placeholder={
-                        skills.length === 0 ? 'Add skills (press Enter or comma)' : 'Add more...'
-                      }
-                      className="border-0 flex-grow-1 bg-transparent"
-                      style={{ outline: 'none', minWidth: 120, fontSize: '0.88rem' }}
-                    />
+                      ))}
+                    </div>
+                    {input('fullName', 'Full name', 150)}
+                    {input('email', 'Email', 180)}
+                    {input('password', 'Password', 72)}
+                    {input('confirm', 'Confirm password', 72)}
+                    <label className="small">
+                      <input type="checkbox" checked={visible} onChange={() => reveal(!visible)} /> Show
+                      passwords
+                    </label>
+                  </>
+                )}
+                {step === 1 &&
+                  (recruiter ? (
+                    input('companyName', 'Organisation name', 180)
+                  ) : (
+                    <>
+                      {input('headline', 'Professional headline (optional)', 180)}
+                      <label htmlFor="prof-skills" className="form-label">
+                        Skills (optional)
+                      </label>
+                      <SkillPicker {...{ skills, setSkills, draft, setDraft }} />
+                      <button
+                        type="button"
+                        className="btn btn-link text-taupe px-0 mt-3"
+                        onClick={() => {
+                          setSkills([]);
+                          setDraft('');
+                          update({ ...fields, headline: '' });
+                          showError('');
+                          go(2);
+                        }}
+                      >
+                        Complete later in Profile
+                      </button>
+                    </>
+                  ))}
+                {step === 2 && (
+                  <div style={{ overflowWrap: 'anywhere' }}>
+                    <b>{fullName}</b>
+                    <p>{email}</p>
+                    <hr />
+                    {recruiter ? (
+                      'Recruiter · ' + companyName
+                    ) : (
+                      <>
+                        <p>{headline || 'Candidate'}</p>
+                        {skills.map((s) => (
+                          <span key={s} className="sa-chip me-1 mb-1">
+                            {s}
+                          </span>
+                        ))}
+                      </>
+                    )}
                   </div>
+                )}
+                {error && (
+                  <div role="alert" className="sa-alert sa-alert-error mt-2">
+                    {error}
+                  </div>
+                )}
+                <div className="d-flex gap-2 mt-4">
+                  {step > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-stone"
+                      disabled={busy}
+                      onClick={() => {
+                        showError('');
+                        go(step - 1);
+                      }}
+                    >
+                      Back
+                    </button>
+                  )}
+                  <button type="submit" disabled={busy} className="btn btn-terracotta flex-fill">
+                    {busy ? 'Saving…' : step === 2 ? 'Create account' : 'Continue'}{' '}
+                    <ArrowRight size={17} />
+                  </button>
                 </div>
-              </>
-            ) : (
-              <div>
-                <label htmlFor="reg-company" className="form-label">
-                  Organization Name
-                </label>
-                <input
-                  id="reg-company"
-                  type="text"
-                  className="form-control"
-                  placeholder="Your organization name"
-                  value={companyName}
-                  onChange={(e) => setCompanyName(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-
-            <button type="submit" className="btn btn-terracotta w-100 py-2 mt-2" disabled={submitting}>
-              {submitting && <Loader2 size={16} className="sa-spin" />}
-              {submitting
-                ? 'Creating Account...'
-                : `Register as ${role === 'CANDIDATE' ? 'Candidate' : 'Organization'}`}
-            </button>
-          </form>
-
-          <div className="text-center small text-taupe mt-4">
-            Already have an account?{' '}
-            <Link to="/login" className="fw-semibold text-sage text-decoration-none">
-              Sign in
-            </Link>
-          </div>
+              </form>
+            </>
+          )}
+          {step === 0 && (
+            <div className="text-center small mt-3">
+              Already registered? <Link to="/login">Sign in</Link>
+            </div>
+          )}
         </div>
       </main>
-
-      <style>{`
-        @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        .sa-spin { animation: saSpin 0.8s linear infinite; }
-      `}</style>
     </div>
   );
 }
