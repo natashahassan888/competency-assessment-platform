@@ -22,12 +22,6 @@ export function MyCertificatesPage() {
         <h2 className="fw-bold text-ink mb-0" style={{ fontSize: '1.55rem' }}>
           Certificates
         </h2>
-        {certs.length > 0 && (
-          <button type="button" className="btn btn-outline-stone btn-sm" onClick={() => window.print()}>
-            <Printer size={15} />
-            Print / Save PDF
-          </button>
-        )}
       </div>
 
       {loading ? (
@@ -89,7 +83,11 @@ export function MyCertificatesPage() {
                     </dl>
                   </div>
 
-                  <div className="d-flex justify-content-end mt-4 pt-3 border-top no-print">
+<div className="d-flex gap-2 flex-wrap mt-4 pt-3 border-top">
+ {!cert.isRevoked&&<button className="btn btn-sage btn-sm" onClick={async()=>{
+ try{const {data}=await apiClient.get('/certificates/'+cert.id+'/pdf',{responseType:'blob'})
+ const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=cert.certificateCode+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ }catch{alert('Check certificate validity')}}}>Download PDF</button>}
                     <Link
                       to={`/verify/${cert.certificateCode}`}
                       className="btn btn-sm btn-outline-stone"

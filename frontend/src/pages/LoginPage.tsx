@@ -1,3 +1,4 @@
+import {Identity} from '../components/Identity'
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
@@ -11,7 +12,7 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -30,17 +31,10 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-vh-100 sa-warm-canvas d-flex flex-column justify-content-center align-items-center p-3 py-5">
-      <div className="w-100 sa-reveal" style={{ maxWidth: 420 }}>
-        <div className="text-center mb-4">
-          <Link to="/" className="text-decoration-none d-inline-block">
-            <BrandLogo size="lg" />
-          </Link>
-        </div>
-
+    <div className="entry"><Identity/><main className="entry-body sa-reveal">
         <div className="sa-auth-card p-4 p-md-5">
           <h1 className="fw-bold text-ink mb-4" style={{ fontSize: '1.5rem' }}>
-            Sign In
+            Welcome back
           </h1>
 
           {error && (
@@ -93,18 +87,6 @@ export function LoginPage() {
               </div>
             </div>
 
-            <div className="d-flex align-items-center justify-content-between pt-1">
-              <label className="form-check d-inline-flex align-items-center gap-2 mb-0 small text-taupe" style={{ cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  className="form-check-input mt-0"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                />
-                Remember me
-              </label>
-            </div>
-
             <button
               type="submit"
               className="btn btn-terracotta w-100 py-2 mt-1"
@@ -122,7 +104,7 @@ export function LoginPage() {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
 
       <style>{`
         @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

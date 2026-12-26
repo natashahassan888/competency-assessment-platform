@@ -148,23 +148,6 @@ export function AppLayout() {
             );
           })}
 
-          <div
-            style={{
-              height: 1,
-              backgroundColor: 'rgba(245, 241, 234, 0.12)',
-              margin: '0.85rem 0.25rem',
-            }}
-          />
-
-          <Link
-            to="/verify"
-            onClick={() => setMobileMenuOpen(false)}
-            title={isCollapsed ? 'Verify Certificate' : undefined}
-            className={`sa-nav-link ${isCollapsed ? 'justify-content-center px-2' : ''}`}
-          >
-            <ShieldCheck size={18} strokeWidth={1.8} />
-            {!isCollapsed && <span>Verify Certificate</span>}
-          </Link>
         </nav>
 
         <div
@@ -261,10 +244,7 @@ export function AppLayout() {
             </h1>
           </div>
           <div className="d-flex align-items-center gap-3">
-            <Link to="/verify" className="btn btn-sm btn-outline-stone">
-              <ShieldCheck size={15} />
-              Verify Certificate
-            </Link>
+            
             <div
               className="rounded-circle d-flex align-items-center justify-content-center fw-semibold text-white flex-shrink-0"
               style={{ width: 32, height: 32, backgroundColor: avatarBg, fontSize: '0.82rem' }}

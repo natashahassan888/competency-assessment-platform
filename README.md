@@ -1,97 +1,42 @@
 # SkillAssess AI
 
-**Competency Assessment, Recruitment Testing and Certification Platform**
+Use the **SkillAssess.zip** release asset for the complete integrated demo. The release branch keeps assessment and attempt edits separate for their owner. To reconstruct from a clean release branch use git apply --check Tayyaba.patch then git apply Tayyaba.patch once. Skip this when using the ZIP.
 
-SkillAssess AI is a full-stack competency assessment and certification platform built with three decoupled services:
+## Windows setup
 
-1. **Frontend (`frontend/`)**: React.js + Vite + Bootstrap 5 responsive web portal (Navy Blue, White & Purple corporate theme).
-2. **Backend (`backend/`)**: Node.js + NestJS REST API with PostgreSQL + TypeORM, JWT authentication, and Role-Based Access Control (`CANDIDATE`, `RECRUITER`/Organization, `ADMIN`).
-3. **AI Service (`ai-service/`)**: Python + FastAPI + Sentence Transformers (`all-MiniLM-L6-v2`) + Scikit-learn microservice running locally with zero paid API keys.
+Install Node 24 LTS, Python 3.12 and PostgreSQL 16 with command line tools. No Docker or pgAdmin required. Open the folder containing backend, frontend and ai-service. In a new PowerShell window for each step start from that same folder.
 
----
+1. Enter ai-service and follow its README to train once and start Python.
+2. Prepare a **new** local database. If psql is missing from PATH use the full path to PostgreSQL/16/bin/psql.exe.
 
-## Core Capabilities
+        psql -U postgres -c "CREATE DATABASE skillassess_lab"
+        cd backend
+        npm.cmd ci
+        Copy-Item .env.example .env
+        notepad .env
 
-| Role | Capabilities |
-| :--- | :--- |
-| **Candidate** | Maintain profile & skills, associate evidence with competencies, view `all-MiniLM-L6-v2` semantic competency matches and gaps, view AI-recommended published assessments, take assigned & timed assessments, view results, and earn verifiable certificates. |
-| **Organization (`RECRUITER`)** | Manage organization profile, define competencies, create/edit/publish assessments with competency links & instructions, assign assessments to candidates, monitor assignment progress & results, and inspect issued certificates. |
-| **Administrator (`ADMIN`)** | Monitor platform analytics & audit logs, manage users & verify organizations, curate skill categories/skills/competencies, and govern or revoke certificates. |
+   Set DB_NAME=skillassess_lab and DB_PASSWORD to your PostgreSQL password. Replace JWT_SECRET with a random private value. Leave DB_SYNCHRONIZE=true only for this fresh demo database. Save then run
 
----
+        npm.cmd run seed
+        npm.cmd run build
+        npm.cmd run start:prod
 
-## Quick Start (Local Development)
+3. Start React
 
-### 1. Database Setup
+        cd frontend
+        npm.cmd ci
+        npm.cmd run dev -- --port 5173 --strictPort
 
-Create a PostgreSQL database named `skillassess_ai` and set `DB_PASSWORD` in `backend/.env`:
+Visit http://localhost:5173 and http://localhost:3000/api/docs. On later runs skip setup, training and seed. Restart Python, backend and frontend. If requests fail check localhost:8000/health and the Nest console first. PUBLIC_URL on the backend controls QR links. Use a reachable HTTPS address for phone scanning and configure CORS_ORIGIN and VITE_API_URL accordingly.
 
-```sql
-CREATE DATABASE skillassess_ai;
-```
+| Role | Local email | Local password |
+|---|---|---|
+|Candidate|candidate@skillassess.ai|Candidate@12345|
+|Recruiter|recruiter@techcorp.io|Recruiter@12345|
+|Admin|admin@skillassess.ai|Admin@12345|
 
-### 2. AI Service (`ai-service/`)
+## Demo
 
-```powershell
-cd ai-service
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-uvicorn app.main:app --reload --port 8000
-```
+Open three separate browser profiles. Admin sets the certificate design. Recruiter creates a test with a scenario, MCQ and the fixed SQL task. Candidate answers and submits. Recruiter refreshes Assessments and publishes written marks. Candidate downloads one PDF and checks its code. Admin can revoke it. For the SQL task use SELECT region FROM reports ORDER BY total DESC LIMIT 1. Do not change a live test after candidates start.
 
-### 3. Backend (`backend/`)
-
-```powershell
-cd backend
-npm install
-Copy-Item .env.example .env
-npm run seed
-npm run start:dev
-```
-
-Swagger documentation: `http://localhost:3000/api/docs`
-
-### 4. Frontend (`frontend/`)
-
-```powershell
-cd frontend
-npm install
-Copy-Item .env.example .env
-npm run dev
-```
-
-Application URL: `http://localhost:5173`
-
----
-
-## Two-Contributor Git Workflow
-
-Branches:
-- `main` — Shared reviewed baseline
-- `natasha` — `Natasha.h <Natashahassan888@gmail.com>`
-- `Tayyaba` — `Tayyaba <tayyabaniazi506@gmail.com>`
-
-Local branch-specific identity is configured via `.git/config` (`includeIf.onbranch`) without altering your global Git identity. When working on your branch:
-
-```powershell
-git checkout natasha   # or: git checkout Tayyaba
-git config user.name   # verify branch author name
-git config user.email  # verify branch author email
-```
-
-If an explicit per-commit author flag is ever needed:
-
-```powershell
-git commit --author="Natasha.h <Natashahassan888@gmail.com>" -m "Your commit message"
-git commit --author="Tayyaba <tayyabaniazi506@gmail.com>" -m "Your commit message"
-```
-
----
-
-## Default Seed Accounts (Development Only)
-
-- **Administrator**: `admin@skillassess.ai` / `Admin@12345`
-- **Organization / Recruiter**: `recruiter@techcorp.io` / `Recruiter@12345`
-- **Candidate**: `candidate@skillassess.ai` / `Candidate@12345`
+The Postman collection records the local integration sequence. Login scripts set tokens. Replace example IDs with fresh response IDs before replay, including question and answer IDs. Use disposable data. backend/schema.sql documents a blank schema, not a migration. Never seed or auto-sync an existing installation. Before public use provide migrations, secrets, TLS, upload hardening, isolation of worker and Python services, rate limits, private staff onboarding and a privacy review. No hosted deployment is included.

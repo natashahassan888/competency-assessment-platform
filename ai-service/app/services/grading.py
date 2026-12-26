@@ -44,6 +44,12 @@ def evaluate_text_response(
     reference_corpus = " ".join([payload.reference_answer, *payload.rubric_keywords]).strip() or payload.question_prompt
     semantic_similarity = 0.0
     if engine is not None and reference_corpus:
+        # Unify common plural endings for lexical comparison.
+        if engine.model_name == "TF-IDF":
+            def singular(text):
+                return re.sub(r"([a-z]{4,})s\b", r"\1", text.lower().replace("indexes", "index"))
+            reference_corpus = singular(reference_corpus)
+            response_text = singular(response_text)
         raw_sim = max(0.0, float(engine.cosine_similarity_matrix([reference_corpus], [response_text])[0][0]))
         semantic_similarity = min(raw_sim, 1.0)
 

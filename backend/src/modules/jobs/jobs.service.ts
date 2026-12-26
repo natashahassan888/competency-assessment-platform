@@ -7,7 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
-  CandidateProfile,
+  Assessment,AssessmentAssignment,CandidateProfile,
   JobApplication,
   JobPosting,
   RecruiterProfile,
@@ -215,7 +215,16 @@ export class JobsService {
     if (dto.recruiterNotes !== undefined) {
       application.recruiterNotes = dto.recruiterNotes;
     }
-    const saved = await this.appRepo.save(application);
+    // An existing invitation is reused when a stage is revisited.
+    const saved=await this.appRepo.manager.transaction(async m=>{
+      const job=application.jobPosting
+      if(dto.status==='TESTING'&&job.linkedAssessmentId){
+       const exam=await m.findOneBy(Assessment,{id:job.linkedAssessmentId,createdById:job.recruiterId,isPublished:true})
+       if(!exam)throw new ForbiddenException('Choose your own published test')
+       await m.createQueryBuilder().insert().into(AssessmentAssignment).values({assessmentId:exam.id,candidateId:application.candidateId,assignedById:userId}).orIgnore().execute()
+      }
+      return m.save(application)
+    })
     await this.auditService.log({
       actorId: userId,
       action: 'APPLICATION_STATUS_UPDATED',

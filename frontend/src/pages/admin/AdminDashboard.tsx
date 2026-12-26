@@ -1,3 +1,4 @@
+import {Study} from '../../components/Study'
 import React, { useEffect, useState } from 'react';
 import { Award, Briefcase, CheckCircle2, Users } from 'lucide-react';
 import { apiClient } from '../../api/client';
@@ -36,7 +37,8 @@ export function AdminDashboard() {
         </h2>
       </div>
 
-      <div className="row g-3 mb-4">
+      <div className="sa-card p-3 mb-3"><strong>Graded attempts</strong><div className="d-flex gap-3 align-items-center"><progress max={100} value={data.assessments.passRate}/>{data.assessments.passedAttempts} passed · {data.assessments.gradedAttempts-data.assessments.passedAttempts} below threshold</div></div>
+<div className="row g-3 mb-4">
         <div className="col-sm-6 col-xl-3">
           <StatCard
             icon={<Users size={20} strokeWidth={1.8} />}
@@ -108,6 +110,6 @@ export function AdminDashboard() {
           </div>
         )}
       </div>
-    </div>
+    <Study admin/></div>
   );
 }

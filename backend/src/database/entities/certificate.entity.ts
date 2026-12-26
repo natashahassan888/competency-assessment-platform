@@ -13,6 +13,9 @@ import { AssessmentAttempt } from './assessment-attempt.entity';
 
 @Entity('certificates')
 export class Certificate {
+ @Column('jsonb',{nullable:true}) snapshot?:any
+ @Column({nullable:true,type:'timestamptz'}) expiresAt?:Date
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -25,21 +28,21 @@ export class Certificate {
   @Column({ name: 'candidate_id' })
   candidateId: string;
 
-  @ManyToOne(() => User, (user) => user.certificates, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, (user) => user.certificates, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'candidate_id' })
   candidate: User;
 
   @Column({ name: 'assessment_id' })
   assessmentId: string;
 
-  @ManyToOne(() => Assessment, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Assessment, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'assessment_id' })
   assessment: Assessment;
 
   @Column({ name: 'attempt_id', unique: true })
   attemptId: string;
 
-  @OneToOne(() => AssessmentAttempt, { onDelete: 'CASCADE' })
+  @OneToOne(() => AssessmentAttempt, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'attempt_id' })
   attempt: AssessmentAttempt;
 

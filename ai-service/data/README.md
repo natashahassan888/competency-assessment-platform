@@ -1,0 +1,2 @@
+Selected occupations and alternate titles from O*NET 30.0 Database, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Adapted to five groups, selected columns only. https://www.onetcenter.org/dl_files/database/db_30_0_text/Alternate%20Titles.txt
+Licensed CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ . USDOL/ETA has not approved, endorsed or tested these modifications. O*NET® is a trademark of USDOL/ETA.

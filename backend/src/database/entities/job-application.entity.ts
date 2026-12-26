@@ -44,7 +44,7 @@ export class JobApplication {
   @Column({ name: 'cover_note', type: 'text', nullable: true })
   coverNote?: string;
 
-  @Column({ name: 'recruiter_notes', type: 'text', nullable: true })
+  @Column({ name: 'recruiter_notes', select:false, type: 'text', nullable: true })
   recruiterNotes?: string;
 
   @CreateDateColumn({ name: 'applied_at' })

@@ -147,11 +147,11 @@ export function VerifyCertificatePage() {
                     <AlertTriangle size={19} style={{ color: '#A64438' }} />
                   )}
                   <span className="fw-semibold text-ink">
-                    {result.valid ? 'Certificate Verified' : 'Certificate Revoked'}
+                    {result.valid ? 'Certificate Verified' : result.isRevoked?'Certificate Revoked':'Certificate Expired'}
                   </span>
                 </div>
                 <StatusBadge tone={result.valid ? 'success' : 'error'}>
-                  {result.valid ? 'Valid' : 'Revoked'}
+                  {result.valid ? 'Valid' : result.isRevoked?'Revoked':'Expired'}
                 </StatusBadge>
               </div>
 
@@ -169,9 +169,6 @@ export function VerifyCertificatePage() {
 
                   <dt className="text-taupe fw-medium">Assessment</dt>
                   <dd className="text-ink mb-0">{result.assessmentTitle}</dd>
-
-                  <dt className="text-taupe fw-medium">Score</dt>
-                  <dd className="fw-semibold text-ink mb-0">{result.scorePercentage}%</dd>
 
                   <dt className="text-taupe fw-medium">Standing</dt>
                   <dd className="text-ink mb-0">{result.competencyTier}</dd>
@@ -191,16 +188,6 @@ export function VerifyCertificatePage() {
                   </dd>
                 </dl>
 
-                <div className="d-flex justify-content-end mt-4 pt-3 border-top no-print">
-                  <button
-                    type="button"
-                    className="btn btn-outline-stone btn-sm"
-                    onClick={() => window.print()}
-                  >
-                    <Download size={15} />
-                    Download Certificate
-                  </button>
-                </div>
               </div>
             </div>
           )}

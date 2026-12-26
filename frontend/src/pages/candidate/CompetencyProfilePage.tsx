@@ -1,3 +1,4 @@
+import {Study} from '../../components/Study'
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react';
@@ -363,6 +364,6 @@ export function CompetencyProfilePage() {
         @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .sa-spin { animation: saSpin 0.8s linear infinite; }
       `}</style>
-    </div>
+    <Study/></div>
   );
 }

@@ -1,3 +1,4 @@
+import {Identity} from '../components/Identity'
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, Loader2, X } from 'lucide-react';
@@ -72,14 +73,7 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-vh-100 sa-warm-canvas d-flex flex-column justify-content-center align-items-center p-3 py-5">
-      <div className="w-100 sa-reveal" style={{ maxWidth: 460 }}>
-        <div className="text-center mb-4">
-          <Link to="/" className="text-decoration-none d-inline-block">
-            <BrandLogo size="lg" />
-          </Link>
-        </div>
-
+    <div className="entry"><Identity/><main className="entry-body sa-reveal">
         <div className="sa-auth-card p-4 p-md-5">
           <h1 className="fw-bold text-ink text-center mb-3" style={{ fontSize: '1.45rem' }}>
             Create Account
@@ -259,7 +253,7 @@ export function RegisterPage() {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
 
       <style>{`
         @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

@@ -109,7 +109,7 @@ export interface AiRecommendationsResponse {
 export interface Question {
   id: string;
   prompt: string;
-  type: 'MCQ' | 'SHORT_ANSWER';
+  type: 'MCQ' | 'SHORT_ANSWER' | 'SCENARIO' | 'SQL';
   options: string[];
   correctAnswer?: string;
   rubricKeywords?: string[];
@@ -226,7 +226,8 @@ export interface AttemptAnswer {
 export interface AssessmentAttempt {
   id: string;
   assessmentId: string;
-  status: 'IN_PROGRESS' | 'GRADED';
+  status: 'IN_PROGRESS' | 'GRADED' | 'REVIEW';
+ deadline?:string; draft?:Array<{questionId:string,selectedOption?:string,textResponse?:string}>;
   startedAt: string;
   submittedAt?: string;
   score: number;

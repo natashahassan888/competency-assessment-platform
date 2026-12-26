@@ -1,0 +1,102 @@
+{
+  "train": 5299,
+  "validation": 1290,
+  "test": 1732,
+  "winner": "Logistic",
+  "scores": {
+    "Logistic": 0.6974,
+    "Naive Bayes": 0.6511,
+    "Tree": 0.4736,
+    "Forest": 0.67,
+    "MLP": 0.649
+  },
+  "labels": [
+    "Business and finance",
+    "Computing and mathematics",
+    "Design, media and sport",
+    "Engineering and architecture",
+    "Management"
+  ],
+  "matrix": [
+    [
+      287,
+      25,
+      56,
+      13,
+      37
+    ],
+    [
+      17,
+      219,
+      18,
+      30,
+      15
+    ],
+    [
+      11,
+      5,
+      315,
+      12,
+      27
+    ],
+    [
+      27,
+      7,
+      12,
+      202,
+      11
+    ],
+    [
+      20,
+      1,
+      8,
+      2,
+      355
+    ]
+  ],
+  "metrics": {
+    "Business and finance": {
+      "precision": 0.7928176795580111,
+      "recall": 0.6866028708133971,
+      "f1-score": 0.735897435897436,
+      "support": 418.0
+    },
+    "Computing and mathematics": {
+      "precision": 0.8521400778210116,
+      "recall": 0.7324414715719063,
+      "f1-score": 0.7877697841726619,
+      "support": 299.0
+    },
+    "Design, media and sport": {
+      "precision": 0.7701711491442543,
+      "recall": 0.8513513513513513,
+      "f1-score": 0.8087291399229781,
+      "support": 370.0
+    },
+    "Engineering and architecture": {
+      "precision": 0.7799227799227799,
+      "recall": 0.7799227799227799,
+      "f1-score": 0.7799227799227799,
+      "support": 259.0
+    },
+    "Management": {
+      "precision": 0.797752808988764,
+      "recall": 0.9196891191709845,
+      "f1-score": 0.8543922984356197,
+      "support": 386.0
+    },
+    "accuracy": 0.7956120092378753,
+    "macro avg": {
+      "precision": 0.7985608990869641,
+      "recall": 0.7940015185660838,
+      "f1-score": 0.7933422876702951,
+      "support": 1732.0
+    },
+    "weighted avg": {
+      "precision": 0.7973923688087576,
+      "recall": 0.7956120092378753,
+      "f1-score": 0.7934027151503493,
+      "support": 1732.0
+    }
+  }
+}

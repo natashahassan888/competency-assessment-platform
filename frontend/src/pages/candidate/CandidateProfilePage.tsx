@@ -165,7 +165,16 @@ export function CandidateProfilePage() {
             />
           </div>
           <div className="col-12">
-            <label htmlFor="prof-resume" className="form-label">Resume / Technical Summary</label>
+            <label className="form-label">Import CV
+ <input className="form-control" type="file" accept=".pdf,.docx" onChange={async e=>{
+ const file=e.target.files?.[0];if(!file)return
+ const body=new FormData();body.append('file',file)
+ try{const {data}=await apiClient.post('/study/resume',body)
+ if(!data.text.trim()){alert('No readable text');return}
+ setResumeText(data.text);setSkills([...new Set<string>([...skills,...data.skills])])
+ }catch{alert('Choose a readable PDF or DOCX under 3 MB and start Python')}
+ }}/></label><br/>
+ <label htmlFor="prof-resume"  className="form-label">Resume / Technical Summary</label>
             <textarea
               id="prof-resume"
               className="form-control"
