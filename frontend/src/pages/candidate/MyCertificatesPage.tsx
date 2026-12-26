@@ -1,10 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, ExternalLink, Printer } from 'lucide-react';
+import { Award, ExternalLink } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { Certificate } from '../../types';
 import { EmptyState, LoadingState, StatusBadge } from '../../components/ui';
 
+// Match the public validity check before showing a download.
+function expired(cert: Certificate) {
+  return !!cert.expiresAt && Date.parse(cert.expiresAt) <= Date.now();
+}
 export function MyCertificatesPage() {
   const [certs, setCerts] = useState<Certificate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -22,12 +26,6 @@ export function MyCertificatesPage() {
         <h2 className="fw-bold text-ink mb-0" style={{ fontSize: '1.55rem' }}>
           Certificates
         </h2>
-        {certs.length > 0 && (
-          <button type="button" className="btn btn-outline-stone btn-sm" onClick={() => window.print()}>
-            <Printer size={15} />
-            Print / Save PDF
-          </button>
-        )}
       </div>
 
       {loading ? (
@@ -55,8 +53,8 @@ export function MyCertificatesPage() {
                     <Award size={17} className="text-terracotta" />
                     <span className="fw-semibold text-ink small">{cert.competencyTier}</span>
                   </div>
-                  <StatusBadge tone={cert.isRevoked ? 'error' : 'success'}>
-                    {cert.isRevoked ? 'Revoked' : 'Verified'}
+                  <StatusBadge tone={cert.isRevoked || expired(cert) ? 'error' : 'success'}>
+                    {cert.isRevoked ? 'Revoked' : expired(cert) ? 'Expired' : 'Verified'}
                   </StatusBadge>
                 </div>
 
@@ -89,7 +87,28 @@ export function MyCertificatesPage() {
                     </dl>
                   </div>
 
-                  <div className="d-flex justify-content-end mt-4 pt-3 border-top no-print">
+                  <div className="d-flex gap-2 flex-wrap mt-4 pt-3 border-top">
+                    {!cert.isRevoked && !expired(cert) && (
+                      <button
+                        className="btn btn-sage btn-sm"
+                        onClick={async () => {
+                          try {
+                            const { data } = await apiClient.get('/certificates/' + cert.id + '/pdf', {
+                              responseType: 'blob',
+                            });
+                            const a = document.createElement('a');
+                            a.href = URL.createObjectURL(data);
+                            a.download = cert.certificateCode + '.pdf';
+                            a.click();
+                            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+                          } catch {
+                            alert('Check certificate validity');
+                          }
+                        }}
+                      >
+                        Download PDF
+                      </button>
+                    )}
                     <Link
                       to={`/verify/${cert.certificateCode}`}
                       className="btn btn-sm btn-outline-stone"

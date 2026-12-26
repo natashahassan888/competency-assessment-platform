@@ -21,7 +21,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: { sub: string; email: string; role: string }) {
-    const user = await this.userRepo.findOne({ where: { id: payload.sub } });
+    const user = await this.userRepo.findOne({
+      where: { id: payload.sub },
+      relations: ['recruiterProfile'],
+    });
+    if (user?.role === 'RECRUITER' && !user.recruiterProfile?.isVerified)
+      throw new UnauthorizedException('Awaiting verification');
     if (!user || !user.isActive) {
       throw new UnauthorizedException('Account inactive or not found');
     }

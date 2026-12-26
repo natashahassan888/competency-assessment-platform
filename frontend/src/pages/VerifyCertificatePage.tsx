@@ -1,13 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  Loader2,
-  ShieldCheck,
-  XCircle,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Loader2, ShieldCheck, XCircle } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { BrandLogo } from '../components/BrandLogo';
 import { StatusBadge } from '../components/ui';
@@ -110,11 +103,7 @@ export function VerifyCertificatePage() {
               style={{ fontSize: '0.95rem' }}
               required
             />
-            <button
-              type="submit"
-              className="btn btn-terracotta px-4 flex-shrink-0"
-              disabled={loading}
-            >
+            <button type="submit" className="btn btn-terracotta px-4 flex-shrink-0" disabled={loading}>
               {loading && <Loader2 size={15} className="sa-spin" />}
               {loading ? 'Checking' : 'Verify'}
             </button>
@@ -147,11 +136,15 @@ export function VerifyCertificatePage() {
                     <AlertTriangle size={19} style={{ color: '#A64438' }} />
                   )}
                   <span className="fw-semibold text-ink">
-                    {result.valid ? 'Certificate Verified' : 'Certificate Revoked'}
+                    {result.valid
+                      ? 'Certificate Verified'
+                      : result.isRevoked
+                        ? 'Certificate Revoked'
+                        : 'Certificate Expired'}
                   </span>
                 </div>
                 <StatusBadge tone={result.valid ? 'success' : 'error'}>
-                  {result.valid ? 'Valid' : 'Revoked'}
+                  {result.valid ? 'Valid' : result.isRevoked ? 'Revoked' : 'Expired'}
                 </StatusBadge>
               </div>
 
@@ -170,9 +163,6 @@ export function VerifyCertificatePage() {
                   <dt className="text-taupe fw-medium">Assessment</dt>
                   <dd className="text-ink mb-0">{result.assessmentTitle}</dd>
 
-                  <dt className="text-taupe fw-medium">Score</dt>
-                  <dd className="fw-semibold text-ink mb-0">{result.scorePercentage}%</dd>
-
                   <dt className="text-taupe fw-medium">Standing</dt>
                   <dd className="text-ink mb-0">{result.competencyTier}</dd>
 
@@ -190,17 +180,6 @@ export function VerifyCertificatePage() {
                     <span className="sa-code">{result.certificateCode}</span>
                   </dd>
                 </dl>
-
-                <div className="d-flex justify-content-end mt-4 pt-3 border-top no-print">
-                  <button
-                    type="button"
-                    className="btn btn-outline-stone btn-sm"
-                    onClick={() => window.print()}
-                  >
-                    <Download size={15} />
-                    Download Certificate
-                  </button>
-                </div>
               </div>
             </div>
           )}

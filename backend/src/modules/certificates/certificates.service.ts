@@ -46,13 +46,15 @@ export class CertificatesService {
       throw new NotFoundException('Certificate code not found');
     }
     return {
-      valid: !cert.isRevoked,
+      valid: !cert.isRevoked && (!cert.expiresAt || cert.expiresAt > new Date()),
+      expiresAt: cert.expiresAt,
+      organizationName: cert.snapshot?.issuer,
       isRevoked: cert.isRevoked,
       certificateCode: cert.certificateCode,
       title: cert.title,
-      candidateName: cert.candidate.fullName,
-      assessmentTitle: cert.assessment.title,
-      scorePercentage: cert.scorePercentage,
+      candidateName: cert.snapshot?.holder || cert.candidate.fullName,
+      assessmentTitle: cert.title,
+
       competencyTier: cert.competencyTier,
       issuedAt: cert.issuedAt,
     };

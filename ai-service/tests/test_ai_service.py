@@ -9,7 +9,7 @@ def test_health_endpoint():
         assert res.status_code == 200
         body = res.json()
         assert body["status"] == "ok"
-        assert body["embedding_model"] == "all-MiniLM-L6-v2"
+        assert body["embedding_model"] in ("all-MiniLM-L6-v2","TF-IDF")
         assert body["models_loaded"] is True
 
 
@@ -46,7 +46,7 @@ def test_semantic_competency_match_and_recommendations():
         )
         assert match_res.status_code == 200
         data = match_res.json()
-        assert data["model_name"] == "all-MiniLM-L6-v2"
+        assert data["model_name"] in ("all-MiniLM-L6-v2","TF-IDF")
         all_items = data["matched_competencies"] + data["competency_gaps"]
         comp1 = next(i for i in all_items if i["competency_id"] == "comp-1")
         comp2 = next(i for i in all_items if i["competency_id"] == "comp-2")
@@ -121,3 +121,11 @@ def test_evaluate_short_answer_and_competency_profile():
         )
         assert comp_res.status_code == 200
         assert comp_res.json()["competency_level"] in ("FOUNDATIONAL", "INTERMEDIATE", "ADVANCED", "EXPERT")
+
+
+def test_search_costs():
+    from app.services.planner import plan
+    assert plan("BFS",False)["hours"] == 12
+    for method in ["UCS","A*"]:
+        assert plan(method,False)["hours"] == 8
+        assert plan(method,True)["hours"] == 6

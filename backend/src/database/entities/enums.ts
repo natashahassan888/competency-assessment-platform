@@ -12,11 +12,14 @@ export enum AssessmentDifficulty {
 
 export enum QuestionType {
   MCQ = 'MCQ',
+  SQL = 'SQL',
+  SCENARIO = 'SCENARIO',
   SHORT_ANSWER = 'SHORT_ANSWER',
 }
 
 export enum AttemptStatus {
   IN_PROGRESS = 'IN_PROGRESS',
+  REVIEW = 'REVIEW',
   GRADED = 'GRADED',
 }
 

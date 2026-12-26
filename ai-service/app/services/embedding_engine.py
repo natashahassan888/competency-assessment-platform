@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import numpy as np
-from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +14,7 @@ class EmbeddingEngine:
     def __init__(self, model_name: str = MODEL_NAME) -> None:
         self.model_name = model_name
         logger.info("Loading local SentenceTransformer model: %s", model_name)
+        from sentence_transformers import SentenceTransformer
         self.model = SentenceTransformer(model_name)
 
     def encode(self, texts: list[str]) -> np.ndarray:
@@ -29,3 +29,16 @@ class EmbeddingEngine:
         if emb_a.size == 0 or emb_b.size == 0:
             return np.zeros((len(texts_a), len(texts_b)), dtype=np.float32)
         return np.matmul(emb_a, emb_b.T)
+
+class LocalMatcher:
+    """Lightweight option for machines without transformer weights."""
+    model_name = "TF-IDF"
+    def cosine_similarity_matrix(self, texts_a, texts_b):
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        if not texts_a or not texts_b:
+            return np.zeros((len(texts_a),len(texts_b)))
+        try:
+            vectors=TfidfVectorizer().fit_transform(texts_a + texts_b)
+            return (vectors[:len(texts_a)] @ vectors[len(texts_a):].T).toarray()
+        except ValueError:
+            return np.zeros((len(texts_a),len(texts_b)))
