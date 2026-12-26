@@ -8,12 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Repository } from 'typeorm';
-import {
-  CandidateProfile,
-  RecruiterProfile,
-  User,
-  UserRole,
-} from '../../database/entities';
+import { CandidateProfile, RecruiterProfile, User, UserRole } from '../../database/entities';
 import { AuditService } from '../audit/audit.service';
 import { LoginDto, RegisterDto, UpdateProfileDto } from './dto/auth.dto';
 
@@ -52,7 +47,7 @@ export class AuthService {
     if (role === UserRole.CANDIDATE) {
       const profile = this.candidateRepo.create({
         userId: savedUser.id,
-        headline: dto.headline || 'Aspiring Technical Specialist',
+        headline: dto.headline?.trim() || '',
         skills: dto.skills || [],
       });
       await this.candidateRepo.save(profile);
@@ -124,9 +119,7 @@ export class AuthService {
     }
 
     if (user.role === UserRole.CANDIDATE) {
-      const profile =
-        user.candidateProfile ??
-        this.candidateRepo.create({ userId: user.id });
+      const profile = user.candidateProfile ?? this.candidateRepo.create({ userId: user.id });
       if (dto.headline !== undefined) profile.headline = dto.headline;
       if (dto.bio !== undefined) profile.bio = dto.bio;
       if (dto.skills !== undefined) profile.skills = dto.skills;
@@ -135,9 +128,7 @@ export class AuthService {
       if (dto.portfolioUrl !== undefined) profile.portfolioUrl = dto.portfolioUrl;
       await this.candidateRepo.save(profile);
     } else if (user.role === UserRole.RECRUITER) {
-      const profile =
-        user.recruiterProfile ??
-        this.recruiterRepo.create({ userId: user.id });
+      const profile = user.recruiterProfile ?? this.recruiterRepo.create({ userId: user.id });
       if (dto.companyName !== undefined) profile.companyName = dto.companyName;
       if (dto.companyWebsite !== undefined) profile.companyWebsite = dto.companyWebsite;
       if (dto.industry !== undefined) profile.industry = dto.industry;

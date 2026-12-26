@@ -1,195 +1,181 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Download, Loader2, ShieldCheck, XCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import { Award, ShieldCheck, ArrowLeft, ShieldX, Clock } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { BrandLogo } from '../components/BrandLogo';
-import { StatusBadge } from '../components/ui';
+import { certificateId } from '../fields';
 
-interface VerificationResult {
+interface RecordView {
   valid: boolean;
   isRevoked: boolean;
   certificateCode: string;
-  title: string;
   candidateName: string;
-  assessmentTitle: string;
-  organizationName?: string;
-  scorePercentage: number;
-  competencyTier: string;
+  title: string;
   issuedAt: string;
+  expiresAt?: string;
+  organizationName?: string;
+  competencyTier: string;
 }
+const date = (d: string) =>
+  new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
+// A printed award can be revoked later. Always ask the server for its current status.
 export function VerifyCertificatePage() {
-  const { code: routeCode } = useParams();
-  const [code, setCode] = useState(routeCode || '');
-  const [result, setResult] = useState<VerificationResult | null>(null);
+  const { code = '' } = useParams();
+  const navigate = useNavigate();
+  const [id, setId] = useState(code);
+  const [record, setRecord] = useState<RecordView>();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  const lookup = async (targetCode: string) => {
-    if (!targetCode.trim()) return;
-    setLoading(true);
-    setError('');
-    setResult(null);
-    try {
-      const { data } = await apiClient.get<VerificationResult>(
-        `/certificates/verify/${encodeURIComponent(targetCode.trim())}`,
-      );
-      setResult(data);
-    } catch {
-      setError('No certificate matched that verification ID.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const [retry, refresh] = useState(0);
   useEffect(() => {
-    if (routeCode) {
-      lookup(routeCode);
+    setRecord(undefined);
+    setId(code);
+    setError('');
+    setLoading(false);
+    if (!code) return;
+    if (!certificateId.test(code)) {
+      setError('Check the full ID printed below the signature.');
+      return;
     }
-  }, [routeCode]);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    lookup(code);
-  };
-
+    const controller = new AbortController();
+    setLoading(true);
+    apiClient
+      .get<RecordView>('/certificates/verify/' + encodeURIComponent(code), {
+        signal: controller.signal,
+        timeout: 10000,
+      })
+      .then((r) => {
+        if (!controller.signal.aborted) setRecord(r.data);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted)
+          setError(
+            e.response?.status === 404
+              ? 'No matching certificate. Check each character.'
+              : 'Could not reach the registry. Please try again.',
+          );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [code, retry]);
+  const StateIcon = record?.valid ? ShieldCheck : record?.isRevoked ? ShieldX : Clock;
   return (
-    <div className="min-vh-100 sa-warm-canvas d-flex flex-column">
-      {/* Top Bar */}
-      <header className="sa-public-nav no-print">
-        <div className="container py-3 d-flex align-items-center justify-content-between gap-3">
-          <Link to="/" className="text-decoration-none">
-            <BrandLogo size="md" />
-          </Link>
-          <div className="d-flex align-items-center gap-4">
-            <span className="sa-public-nav-link active d-none d-sm-inline">Verify Certificate</span>
-            <Link to="/login" className="btn btn-outline-stone btn-sm">
-              Sign In
-            </Link>
-          </div>
-        </div>
+    <main className="registry">
+      <style>{styles}</style>
+      <header>
+        <Link to="/">
+          <BrandLogo />
+        </Link>
+        <Link to="/">
+          <ArrowLeft size={16} /> Home
+        </Link>
       </header>
-
-      <main className="container py-5 flex-grow-1">
-        <div className="mx-auto sa-reveal" style={{ maxWidth: 560 }}>
-          {/* Shield + Heading */}
-          <div className="text-center mb-4 no-print">
-            <div
-              className="sa-icon-tile mx-auto mb-3"
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: '50%',
-                backgroundColor: '#F5E8E0',
-                color: '#B5673E',
-              }}
-            >
-              <ShieldCheck size={26} strokeWidth={1.8} />
-            </div>
-            <h1 className="fw-bold text-ink mb-2" style={{ fontSize: '1.75rem' }}>
-              Verify Certificate
-            </h1>
-          </div>
-
-          {/* Search Form */}
-          <form onSubmit={handleSubmit} className="d-flex gap-2 mb-4 no-print">
+      <section>
+        <div className="lookup">
+          <h1>
+            Certificate
+            <br />
+            <em>verification</em>
+          </h1>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const clean = id.trim().toUpperCase();
+              if (!certificateId.test(clean)) {
+                setError('Enter the complete SA- code from the certificate.');
+                return;
+              }
+              if (code === clean) refresh((x) => x + 1);
+              else navigate('/verify/' + clean);
+            }}
+          >
+            <label htmlFor="award-id">Certificate ID</label>
             <input
-              type="text"
-              className="form-control form-control-lg"
-              placeholder="Enter Certificate ID"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              aria-label="Certificate ID"
-              style={{ fontSize: '0.95rem' }}
+              id="award-id"
+              maxLength={64}
+              placeholder="SA-…"
+              value={id}
               required
+              disabled={loading}
+              onChange={(e) => {
+                setId(e.target.value);
+                setRecord(undefined);
+                setError('');
+              }}
             />
-            <button type="submit" className="btn btn-terracotta px-4 flex-shrink-0" disabled={loading}>
-              {loading && <Loader2 size={15} className="sa-spin" />}
-              {loading ? 'Checking' : 'Verify'}
+            {error && <p role="alert">{error}</p>}
+            <button disabled={loading}>
+              <ShieldCheck size={20} /> {loading ? 'Checking…' : 'Check status'}
             </button>
           </form>
-
-          {/* Error State */}
-          {error && (
-            <div className="sa-alert sa-alert-error" role="alert">
-              <XCircle size={18} className="flex-shrink-0 mt-1" />
-              <div>
-                <div className="fw-semibold">Certificate Not Found</div>
-                <div className="small">{error}</div>
+        </div>
+        <div className="proof" aria-live="polite">
+          {record ? (
+            <article>
+              <div className={'seal ' + (record.valid ? '' : 'invalid')}>
+                <StateIcon /> {record.valid ? 'Verified' : record.isRevoked ? 'Revoked' : 'Expired'}
               </div>
-            </div>
-          )}
-
-          {/* Verified / Revoked Result Card */}
-          {result && (
-            <div className="certificate-frame sa-reveal">
-              <div
-                className="certificate-frame-header d-flex align-items-center justify-content-between gap-2"
-                style={{
-                  backgroundColor: result.valid ? '#EFEAE0' : '#F8ECEA',
-                }}
-              >
-                <div className="d-flex align-items-center gap-2">
-                  {result.valid ? (
-                    <CheckCircle2 size={19} style={{ color: '#A6721A' }} />
-                  ) : (
-                    <AlertTriangle size={19} style={{ color: '#A64438' }} />
-                  )}
-                  <span className="fw-semibold text-ink">
-                    {result.valid
-                      ? 'Certificate Verified'
-                      : result.isRevoked
-                        ? 'Certificate Revoked'
-                        : 'Certificate Expired'}
-                  </span>
-                </div>
-                <StatusBadge tone={result.valid ? 'success' : 'error'}>
-                  {result.valid ? 'Valid' : result.isRevoked ? 'Revoked' : 'Expired'}
-                </StatusBadge>
-              </div>
-
-              <div className="p-4">
-                <dl className="certificate-kv mb-0">
-                  <dt className="text-taupe fw-medium">Holder</dt>
-                  <dd className="fw-semibold text-ink mb-0">{result.candidateName}</dd>
-
-                  {result.organizationName && (
-                    <>
-                      <dt className="text-taupe fw-medium">Organization</dt>
-                      <dd className="text-ink mb-0">{result.organizationName}</dd>
-                    </>
-                  )}
-
-                  <dt className="text-taupe fw-medium">Assessment</dt>
-                  <dd className="text-ink mb-0">{result.assessmentTitle}</dd>
-
-                  <dt className="text-taupe fw-medium">Standing</dt>
-                  <dd className="text-ink mb-0">{result.competencyTier}</dd>
-
-                  <dt className="text-taupe fw-medium">Issue Date</dt>
-                  <dd className="text-ink mb-0">
-                    {new Date(result.issuedAt).toLocaleDateString('en-GB', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                  </dd>
-
-                  <dt className="text-taupe fw-medium">Certificate ID</dt>
-                  <dd className="mb-0">
-                    <span className="sa-code">{result.certificateCode}</span>
-                  </dd>
-                </dl>
-              </div>
-            </div>
+              <h2>{record.candidateName}</h2>
+              <strong>{record.title}</strong>
+              <dl>
+                {[
+                  ['Issuer', record.organizationName || 'SkillAssess'],
+                  ['Standing', record.competencyTier],
+                  ['Issued', date(record.issuedAt)],
+                  ['Expires', record.expiresAt ? date(record.expiresAt) : 'No expiry recorded'],
+                  ['ID', record.certificateCode],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          ) : (
+            <article className="example">
+              <Award size={48} />
+              <h2>Certificate of Achievement</h2>
+              <span>Recipient name</span>
+              <div className="signature">Authorised signature</div>
+              <b>SA-2026-XXXXXXXX</b>
+              <small>↑ Find your ID below the signature</small>
+            </article>
           )}
         </div>
-      </main>
-
-      <style>{`
-        @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        .sa-spin { animation: saSpin 0.8s linear infinite; }
-      `}</style>
-    </div>
+      </section>
+    </main>
   );
 }
+const styles = `
+.registry{background:#f7f3ec;color:#2a2521;min-height:100vh;padding:0 7%}
+.registry header,.registry section{max-width:1200px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:6%}
+.registry header{height:84px;border-bottom:1px solid #dbd2c6}
+.registry a{color:#385a53;text-decoration:none;font-weight:600}
+.registry section{min-height:calc(100vh - 84px);padding:54px 0}
+.registry .lookup{width:40%}
+.registry h1{font-size:clamp(42px,5vw,78px);line-height:1;letter-spacing:-.06em;margin:0 0 44px}
+.registry em{font-family:Georgia,serif;color:#a75430;font-weight:400}
+.registry label{font-weight:650}
+.registry input,.registry button{display:block;border-radius:10px;padding:15px;width:100%;margin-top:12px;border:1px solid #c6b9ac}
+.registry button{background:#385a53;color:white;font-weight:650;border:0}
+.registry button:hover{background:#233e38}
+.registry p{color:#9c372b;margin:12px 0}
+.registry .proof{background:#2a2521;width:54%;padding:5%;border-radius:22px}
+.registry article{background:#fffaf1;color:#385a53;text-align:center;padding:32px 8%;outline:4px double #b5673e;outline-offset:-12px;overflow-wrap:anywhere;box-shadow:0 14px 25px #0003}
+.registry .example{transform:rotate(-2deg)}
+.registry h2{font:bold clamp(25px,2.4vw,38px) Georgia,serif;margin:18px 0;color:#385a53}
+.registry .example span,.registry .signature{font:italic 22px Georgia,serif}
+.registry .signature{margin:54px auto 20px;padding-bottom:8px;border-bottom:1px solid #88735f;font-size:16px}
+.registry .example b,.registry small{display:block;color:#974c29;margin:10px auto}
+.registry .example b{font:600 16px monospace;background:#f4ddc9;padding:8px;width:fit-content}
+.registry .seal{display:inline-flex;gap:8px;font-weight:bold}
+.registry .invalid{color:#a43823}
+.registry dl{margin-top:24px}
+.registry dl div{display:flex;justify-content:space-between;gap:15px;border-top:1px solid #ded5c7;padding:9px 0;font-size:14px}
+.registry dd{margin:0;text-align:right}
+@media(max-width:800px){.registry section{display:block;padding:32px 0}.registry .lookup,.registry .proof{width:100%}.registry .proof{margin-top:32px}.registry h1{margin-bottom:26px}}
+`;

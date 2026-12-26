@@ -1,3 +1,4 @@
+import { SkillPicker } from '../../components/SkillPicker';
 import React, { useState } from 'react';
 import { CheckCircle2, Loader2, X } from 'lucide-react';
 import { apiClient } from '../../api/client';
@@ -18,17 +19,6 @@ export function CandidateProfilePage() {
   const [savedMsg, setSavedMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
-
-  const commitSkill = (raw: string) => {
-    const parts = raw
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s && !skills.includes(s));
-    if (parts.length > 0) {
-      setSkills((prev) => [...prev, ...parts]);
-    }
-    setSkillDraft('');
-  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +81,7 @@ export function CandidateProfilePage() {
               id="prof-name"
               type="text"
               className="form-control"
+              maxLength={150}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               required
@@ -105,6 +96,8 @@ export function CandidateProfilePage() {
               type="number"
               step="0.5"
               min="0"
+              max="80"
+              required
               className="form-control"
               value={experienceYears}
               onChange={(e) => setExperienceYears(Number(e.target.value))}
@@ -118,6 +111,7 @@ export function CandidateProfilePage() {
               id="prof-headline"
               type="text"
               className="form-control"
+              maxLength={180}
               value={headline}
               onChange={(e) => setHeadline(e.target.value)}
               placeholder="e.g. Full-Stack Developer"
@@ -127,40 +121,12 @@ export function CandidateProfilePage() {
             <label htmlFor="prof-skills" className="form-label">
               Skills
             </label>
-            <div
-              className="form-control d-flex flex-wrap gap-1 align-items-center"
-              style={{ minHeight: 42, padding: '0.35rem 0.5rem' }}
-            >
-              {skills.map((skill) => (
-                <span key={skill} className="sa-chip">
-                  {skill}
-                  <button
-                    type="button"
-                    onClick={() => setSkills((prev) => prev.filter((s) => s !== skill))}
-                    className="border-0 bg-transparent p-0 d-inline-flex text-taupe"
-                    aria-label={`Remove ${skill}`}
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              ))}
-              <input
-                id="prof-skills"
-                type="text"
-                value={skillDraft}
-                onChange={(e) => setSkillDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ',') {
-                    e.preventDefault();
-                    commitSkill(skillDraft);
-                  }
-                }}
-                onBlur={() => skillDraft.trim() && commitSkill(skillDraft)}
-                placeholder="Type a skill and press Enter"
-                className="border-0 flex-grow-1 bg-transparent"
-                style={{ outline: 'none', minWidth: 160, fontSize: '0.88rem' }}
-              />
-            </div>
+            <SkillPicker
+              skills={skills}
+              setSkills={setSkills}
+              draft={skillDraft}
+              setDraft={setSkillDraft}
+            />
           </div>
           <div className="col-12">
             <label htmlFor="prof-bio" className="form-label">
@@ -170,6 +136,7 @@ export function CandidateProfilePage() {
               id="prof-bio"
               className="form-control"
               rows={2}
+              maxLength={2000}
               value={bio}
               onChange={(e) => setBio(e.target.value)}
             />
@@ -184,6 +151,10 @@ export function CandidateProfilePage() {
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
+                  if (!/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > 3000000) {
+                    setErrorMsg('Choose a PDF or DOCX up to 3 MB.');
+                    return;
+                  }
                   const body = new FormData();
                   body.append('file', file);
                   try {
@@ -208,6 +179,7 @@ export function CandidateProfilePage() {
               id="prof-resume"
               className="form-control"
               rows={4}
+              maxLength={10000}
               value={resumeText}
               onChange={(e) => setResumeText(e.target.value)}
             />
@@ -220,6 +192,7 @@ export function CandidateProfilePage() {
               id="prof-url"
               type="url"
               className="form-control"
+              maxLength={300}
               value={portfolioUrl}
               onChange={(e) => setPortfolioUrl(e.target.value)}
               placeholder="https://"

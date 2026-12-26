@@ -57,6 +57,7 @@ export function LoginPage() {
                 id="login-email"
                 type="email"
                 className="form-control"
+                maxLength={180}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
@@ -74,6 +75,7 @@ export function LoginPage() {
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
                   className="form-control pe-5"
+                  maxLength={256}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"

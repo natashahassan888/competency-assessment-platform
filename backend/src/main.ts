@@ -1,4 +1,5 @@
-import { ValidationPipe } from '@nestjs/common';
+import { formError, certificateId } from './fields';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -15,6 +16,30 @@ async function bootstrap() {
   });
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
+    {
+      transform(value, meta) {
+        if (meta.type === 'body' && meta.data && typeof value !== 'boolean')
+          throw new BadRequestException('A true or false value is required.');
+        if (
+          meta.type === 'body' &&
+          !meta.data &&
+          (!value || Array.isArray(value) || typeof value !== 'object')
+        )
+          throw new BadRequestException('Enter a valid form.');
+        if (meta.type === 'body' && !meta.data) {
+          const error = formError(value, meta.metatype?.name === 'RegisterDto');
+          if (error) throw new BadRequestException(error);
+        }
+        if (
+          meta.type === 'param' &&
+          meta.data === 'code' &&
+          !certificateId.test(value)
+        )
+          throw new BadRequestException('Check the certificate ID.');
+        return value;
+      },
+    },
+
     new ValidationPipe({
       whitelist: true,
       transform: true,
@@ -30,7 +55,9 @@ async function bootstrap() {
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('SkillAssess AI API')
-    .setDescription('Competency Assessment, Recruitment Testing and Certification Platform')
+    .setDescription(
+      'Competency Assessment, Recruitment Testing and Certification Platform',
+    )
     .setVersion('1.0.0')
     .addBearerAuth()
     .build();
@@ -39,7 +66,9 @@ async function bootstrap() {
 
   const port = Number(config.get<number>('PORT', 3000));
   await app.listen(port);
-  console.log(`SkillAssess AI Backend running on http://localhost:${port}/api/v1`);
+  console.log(
+    `SkillAssess AI Backend running on http://localhost:${port}/api/v1`,
+  );
   console.log(`Swagger Docs available at http://localhost:${port}/api/docs`);
 }
 bootstrap();
