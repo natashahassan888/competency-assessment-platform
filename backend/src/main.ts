@@ -9,7 +9,10 @@ async function bootstrap() {
   const config = app.get(ConfigService);
 
   // Never cache private records.
-  app.use((_req,res,next)=>{res.setHeader('Cache-Control','no-store');next()})
+  app.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({

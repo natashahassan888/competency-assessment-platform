@@ -1,13 +1,10 @@
-import {
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
-  Assessment,AssessmentAssignment,CandidateProfile,
+  Assessment,
+  AssessmentAssignment,
+  CandidateProfile,
   JobApplication,
   JobPosting,
   RecruiterProfile,
@@ -15,12 +12,7 @@ import {
 } from '../../database/entities';
 import { AiClientService } from '../ai-client/ai-client.service';
 import { AuditService } from '../audit/audit.service';
-import {
-  ApplyJobDto,
-  CreateJobDto,
-  UpdateApplicationStatusDto,
-  UpdateJobDto,
-} from './dto/jobs.dto';
+import { ApplyJobDto, CreateJobDto, UpdateApplicationStatusDto, UpdateJobDto } from './dto/jobs.dto';
 
 @Injectable()
 export class JobsService {
@@ -216,15 +208,25 @@ export class JobsService {
       application.recruiterNotes = dto.recruiterNotes;
     }
     // An existing invitation is reused when a stage is revisited.
-    const saved=await this.appRepo.manager.transaction(async m=>{
-      const job=application.jobPosting
-      if(dto.status==='TESTING'&&job.linkedAssessmentId){
-       const exam=await m.findOneBy(Assessment,{id:job.linkedAssessmentId,createdById:job.recruiterId,isPublished:true})
-       if(!exam)throw new ForbiddenException('Choose your own published test')
-       await m.createQueryBuilder().insert().into(AssessmentAssignment).values({assessmentId:exam.id,candidateId:application.candidateId,assignedById:userId}).orIgnore().execute()
+    const saved = await this.appRepo.manager.transaction(async (m) => {
+      const job = application.jobPosting;
+      if (dto.status === 'TESTING' && job.linkedAssessmentId) {
+        const exam = await m.findOneBy(Assessment, {
+          id: job.linkedAssessmentId,
+          createdById: job.recruiterId,
+          isPublished: true,
+        });
+        if (!exam) throw new ForbiddenException('Choose your own published test');
+        await m
+          .createQueryBuilder()
+          .insert()
+          .into(AssessmentAssignment)
+          .values({ assessmentId: exam.id, candidateId: application.candidateId, assignedById: userId })
+          .orIgnore()
+          .execute();
       }
-      return m.save(application)
-    })
+      return m.save(application);
+    });
     await this.auditService.log({
       actorId: userId,
       action: 'APPLICATION_STATUS_UPDATED',

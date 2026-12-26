@@ -1,4 +1,4 @@
-import {Identity} from '../components/Identity'
+import { Identity } from '../components/Identity';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, Loader2, X } from 'lucide-react';
@@ -66,14 +66,16 @@ export function RegisterPage() {
       navigate(getDashboardPath(user.role));
     } catch (err: any) {
       const msg = err.response?.data?.message;
-      setError(Array.isArray(msg) ? msg.join(', ') : msg || 'Registration failed.');
+      setError(Array.isArray(msg) ? msg.join(', ') : msg || err.message || 'Registration failed.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="entry"><Identity/><main className="entry-body sa-reveal">
+    <div className="entry">
+      <Identity />
+      <main className="entry-body sa-reveal">
         <div className="sa-auth-card p-4 p-md-5">
           <h1 className="fw-bold text-ink text-center mb-3" style={{ fontSize: '1.45rem' }}>
             Create Account
@@ -210,7 +212,9 @@ export function RegisterPage() {
                       onChange={(e) => setSkillDraft(e.target.value)}
                       onKeyDown={handleSkillKeyDown}
                       onBlur={() => skillDraft.trim() && commitSkill(skillDraft)}
-                      placeholder={skills.length === 0 ? 'Add skills (press Enter or comma)' : 'Add more...'}
+                      placeholder={
+                        skills.length === 0 ? 'Add skills (press Enter or comma)' : 'Add more...'
+                      }
                       className="border-0 flex-grow-1 bg-transparent"
                       style={{ outline: 'none', minWidth: 120, fontSize: '0.88rem' }}
                     />
@@ -234,11 +238,7 @@ export function RegisterPage() {
               </div>
             )}
 
-            <button
-              type="submit"
-              className="btn btn-terracotta w-100 py-2 mt-2"
-              disabled={submitting}
-            >
+            <button type="submit" className="btn btn-terracotta w-100 py-2 mt-2" disabled={submitting}>
               {submitting && <Loader2 size={16} className="sa-spin" />}
               {submitting
                 ? 'Creating Account...'

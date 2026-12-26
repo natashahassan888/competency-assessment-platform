@@ -147,13 +147,9 @@ export function AppLayout() {
               </NavLink>
             );
           })}
-
         </nav>
 
-        <div
-          className="mt-auto pt-3"
-          style={{ borderTop: '1px solid rgba(245, 241, 234, 0.12)' }}
-        >
+        <div className="mt-auto pt-3" style={{ borderTop: '1px solid rgba(245, 241, 234, 0.12)' }}>
           <div
             className={`d-flex align-items-center gap-2 px-1 mb-3 ${isCollapsed ? 'justify-content-center' : ''}`}
           >
@@ -165,7 +161,10 @@ export function AppLayout() {
             </div>
             {!isCollapsed && (
               <div className="overflow-hidden">
-                <div className="fw-semibold text-truncate" style={{ color: '#F5F1EA', fontSize: '0.84rem' }}>
+                <div
+                  className="fw-semibold text-truncate"
+                  style={{ color: '#F5F1EA', fontSize: '0.84rem' }}
+                >
                   {user.fullName}
                 </div>
                 <div className="text-truncate" style={{ color: '#B8AFA4', fontSize: '0.73rem' }}>
@@ -220,9 +219,7 @@ export function AppLayout() {
       {mobileMenuOpen && (
         <div className="d-lg-none no-print">
           <div className="sa-drawer-backdrop" onClick={() => setMobileMenuOpen(false)} />
-          <aside className={`sa-drawer ${sidebarThemeClass}`}>
-            {renderSidebarBody(true)}
-          </aside>
+          <aside className={`sa-drawer ${sidebarThemeClass}`}>{renderSidebarBody(true)}</aside>
         </div>
       )}
 
@@ -244,7 +241,6 @@ export function AppLayout() {
             </h1>
           </div>
           <div className="d-flex align-items-center gap-3">
-            
             <div
               className="rounded-circle d-flex align-items-center justify-content-center fw-semibold text-white flex-shrink-0"
               style={{ width: 32, height: 32, backgroundColor: avatarBg, fontSize: '0.82rem' }}
@@ -255,7 +251,10 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="p-3 p-md-4 flex-grow-1" style={{ maxWidth: 1280, width: '100%', margin: '0 auto' }}>
+        <main
+          className="p-3 p-md-4 flex-grow-1"
+          style={{ maxWidth: 1280, width: '100%', margin: '0 auto' }}
+        >
           <Outlet />
         </main>
       </div>

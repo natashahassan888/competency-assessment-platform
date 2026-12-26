@@ -1,4 +1,4 @@
-import {Study} from '../../components/Study'
+import { Study } from '../../components/Study';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react';
@@ -128,7 +128,9 @@ export function CompetencyProfilePage() {
             </h5>
             <form onSubmit={handleAssociate} className="d-flex flex-column gap-3">
               <div>
-                <label htmlFor="comp-select" className="form-label">Competency</label>
+                <label htmlFor="comp-select" className="form-label">
+                  Competency
+                </label>
                 <select
                   id="comp-select"
                   className="form-select"
@@ -144,7 +146,9 @@ export function CompetencyProfilePage() {
                 </select>
               </div>
               <div>
-                <label htmlFor="comp-level" className="form-label">Self-Assessed Level</label>
+                <label htmlFor="comp-level" className="form-label">
+                  Self-Assessed Level
+                </label>
                 <select
                   id="comp-level"
                   className="form-select"
@@ -157,7 +161,9 @@ export function CompetencyProfilePage() {
                 </select>
               </div>
               <div>
-                <label htmlFor="comp-skills" className="form-label">Related Skills</label>
+                <label htmlFor="comp-skills" className="form-label">
+                  Related Skills
+                </label>
                 <input
                   id="comp-skills"
                   type="text"
@@ -168,7 +174,9 @@ export function CompetencyProfilePage() {
                 />
               </div>
               <div>
-                <label htmlFor="comp-evidence" className="form-label">Evidence Summary</label>
+                <label htmlFor="comp-evidence" className="form-label">
+                  Evidence Summary
+                </label>
                 <textarea
                   id="comp-evidence"
                   className="form-control"
@@ -212,7 +220,9 @@ export function CompetencyProfilePage() {
                     <div className="d-flex justify-content-between align-items-start gap-2">
                       <div>
                         <div className="fw-semibold text-ink">{assoc.competency?.name}</div>
-                        <StatusBadge tone="sage" className="mt-1">{assoc.selfLevel}</StatusBadge>
+                        <StatusBadge tone="sage" className="mt-1">
+                          {assoc.selfLevel}
+                        </StatusBadge>
                       </div>
                       <button
                         type="button"
@@ -226,7 +236,9 @@ export function CompetencyProfilePage() {
                     <p className="small text-taupe mt-2 mb-2">{assoc.evidenceSummary}</p>
                     <div className="d-flex flex-wrap gap-1">
                       {(assoc.relatedSkills || []).map((sk) => (
-                        <span key={sk} className="sa-chip">{sk}</span>
+                        <span key={sk} className="sa-chip">
+                          {sk}
+                        </span>
                       ))}
                     </div>
                   </div>
@@ -249,7 +261,8 @@ export function CompetencyProfilePage() {
             </div>
             <div className="text-sm-end">
               <div className="fw-semibold text-ink">
-                Alignment: <span className="text-terracotta">{matchResult.overall_alignment_score}%</span>
+                Alignment:{' '}
+                <span className="text-terracotta">{matchResult.overall_alignment_score}%</span>
               </div>
               <div className="text-taupe" style={{ fontSize: '0.76rem' }}>
                 {matchResult.model_name}
@@ -292,7 +305,9 @@ export function CompetencyProfilePage() {
                     <div className="small mb-2 text-ink">
                       <span className="fw-semibold">Evidence:</span>{' '}
                       <span className="text-taupe">
-                        {item.matched_evidence.map((ev) => `${ev.label} (${ev.similarity}%)`).join(' · ')}
+                        {item.matched_evidence
+                          .map((ev) => `${ev.label} (${ev.similarity}%)`)
+                          .join(' · ')}
                       </span>
                     </div>
                   )}
@@ -322,7 +337,9 @@ export function CompetencyProfilePage() {
           {recommendations.recommendations.length === 0 ? (
             <EmptyState
               title="No remaining recommendations"
-              description={recommendations.message || 'No eligible published assessments left to recommend.'}
+              description={
+                recommendations.message || 'No eligible published assessments left to recommend.'
+              }
             />
           ) : (
             <div className="row g-3">
@@ -341,7 +358,9 @@ export function CompetencyProfilePage() {
                       {rec.matched_gaps.length > 0 && (
                         <div className="d-flex flex-wrap gap-1 mb-3">
                           {rec.matched_gaps.map((g) => (
-                            <span key={g} className="sa-chip">{g}</span>
+                            <span key={g} className="sa-chip">
+                              {g}
+                            </span>
                           ))}
                         </div>
                       )}
@@ -364,6 +383,7 @@ export function CompetencyProfilePage() {
         @keyframes saSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
         .sa-spin { animation: saSpin 0.8s linear infinite; }
       `}</style>
-    <Study/></div>
+      <Study />
+    </div>
   );
 }

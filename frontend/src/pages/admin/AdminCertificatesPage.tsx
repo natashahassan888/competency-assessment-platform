@@ -1,4 +1,4 @@
-import {Studio} from '../../components/Studio'
+import { Studio } from '../../components/Studio';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
@@ -85,9 +85,7 @@ export function AdminCertificatesPage() {
                 {filtered.map((c) => (
                   <tr key={c.id}>
                     <td>
-                      <span className="sa-code">
-                        {c.certificateCode}
-                      </span>
+                      <span className="sa-code">{c.certificateCode}</span>
                     </td>
                     <td className="fw-medium text-ink">{c.candidate?.fullName}</td>
                     <td className="text-taupe">{c.assessment?.title}</td>
@@ -113,6 +111,7 @@ export function AdminCertificatesPage() {
           </div>
         )}
       </div>
-    <Studio/></div>
+      <Studio />
+    </div>
   );
 }

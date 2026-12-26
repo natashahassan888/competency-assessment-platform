@@ -19,8 +19,8 @@ import { Competency } from './competency.entity';
 
 @Entity('assessments')
 export class Assessment {
- @Column({default:2}) attemptLimit:number
- @Column({default:true}) certify:boolean
+  @Column({ default: 2 }) attemptLimit: number;
+  @Column({ default: true }) certify: boolean;
 
   @PrimaryGeneratedColumn('uuid')
   id: string;

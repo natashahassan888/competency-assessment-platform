@@ -1,4 +1,4 @@
-import {Identity} from '../components/Identity'
+import { Identity } from '../components/Identity';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
@@ -24,14 +24,18 @@ export function LoginPage() {
       const user = await login(email, password);
       navigate(getDashboardPath(user.role));
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Unable to sign in. Check your credentials.');
+      setError(
+        err.response?.data?.message || err.message || 'Unable to sign in. Check your credentials.',
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="entry"><Identity/><main className="entry-body sa-reveal">
+    <div className="entry">
+      <Identity />
+      <main className="entry-body sa-reveal">
         <div className="sa-auth-card p-4 p-md-5">
           <h1 className="fw-bold text-ink mb-4" style={{ fontSize: '1.5rem' }}>
             Welcome back
@@ -87,11 +91,7 @@ export function LoginPage() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="btn btn-terracotta w-100 py-2 mt-1"
-              disabled={submitting}
-            >
+            <button type="submit" className="btn btn-terracotta w-100 py-2 mt-1" disabled={submitting}>
               {submitting && <Loader2 size={16} className="sa-spin" />}
               {submitting ? 'Signing In...' : 'Sign In'}
             </button>

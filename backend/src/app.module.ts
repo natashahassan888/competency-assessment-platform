@@ -1,5 +1,5 @@
-import {AwardDesign,FreezeAward} from './modules/certificates/design'
-import {StudyController} from './modules/ai-client/study.controller'
+import { AwardDesign, FreezeAward } from './modules/certificates/design';
+import { StudyController } from './modules/ai-client/study.controller';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -46,7 +46,9 @@ import { SkillsModule } from './modules/skills/skills.module';
         username: config.get<string>('DB_USER', 'postgres'),
         password: config.get<string>('DB_PASSWORD', 'postgres'),
         database: config.get<string>('DB_NAME', 'skillassess_ai'),
-        subscribers:[FreezeAward],entities: [AwardDesign,
+        subscribers: [FreezeAward],
+        entities: [
+          AwardDesign,
           User,
           CandidateProfile,
           RecruiterProfile,
@@ -78,6 +80,6 @@ import { SkillsModule } from './modules/skills/skills.module';
     CertificatesModule,
     AdminModule,
   ],
-  controllers: [HealthController,StudyController],
+  controllers: [HealthController, StudyController],
 })
 export class AppModule {}

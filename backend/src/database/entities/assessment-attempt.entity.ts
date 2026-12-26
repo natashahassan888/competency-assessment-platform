@@ -14,8 +14,8 @@ import { AttemptAnswer } from './attempt-answer.entity';
 
 @Entity('assessment_attempts')
 export class AssessmentAttempt {
- @Column('jsonb',{default:[]}) draft:any[]
- @Column({type:'timestamptz',nullable:true}) deadline?:Date
+  @Column('jsonb', { default: [] }) draft: any[];
+  @Column({ type: 'timestamptz', nullable: true }) deadline?: Date;
 
   @PrimaryGeneratedColumn('uuid')
   id: string;

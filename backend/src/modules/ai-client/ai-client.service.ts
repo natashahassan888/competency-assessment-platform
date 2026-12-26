@@ -195,7 +195,17 @@ export class AiClientService {
       return remote;
     }
     // An outage must not prevent applications.
-    return {match_score:0,skill_overlap_score:0,semantic_similarity_score:0,experience_alignment_score:0,competency_alignment_score:0,matched_skills:[],missing_skills:[],recommendation_tier:'PENDING',explanation:'Matching unavailable. Review manually.'};
+    return {
+      match_score: 0,
+      skill_overlap_score: 0,
+      semantic_similarity_score: 0,
+      experience_alignment_score: 0,
+      competency_alignment_score: 0,
+      matched_skills: [],
+      missing_skills: [],
+      recommendation_tier: 'PENDING',
+      explanation: 'Matching unavailable. Review manually.',
+    };
   }
 
   async evaluateResponse(payload: AiEvaluateResponseRequest): Promise<AiEvaluateResponseResponse> {
@@ -226,7 +236,9 @@ export class AiClientService {
     };
   }
 
-  async assessCompetency(payload: AiCompetencyAssessmentRequest): Promise<AiCompetencyAssessmentResponse> {
+  async assessCompetency(
+    payload: AiCompetencyAssessmentRequest,
+  ): Promise<AiCompetencyAssessmentResponse> {
     const remote = await this.postJson<AiCompetencyAssessmentRequest, AiCompetencyAssessmentResponse>(
       '/api/v1/assess-competency',
       payload,

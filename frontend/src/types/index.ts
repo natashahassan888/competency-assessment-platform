@@ -196,6 +196,7 @@ export interface JobApplication {
 }
 
 export interface Certificate {
+  expiresAt?: string;
   id: string;
   certificateCode: string;
   title: string;
@@ -227,7 +228,8 @@ export interface AssessmentAttempt {
   id: string;
   assessmentId: string;
   status: 'IN_PROGRESS' | 'GRADED' | 'REVIEW';
- deadline?:string; draft?:Array<{questionId:string,selectedOption?:string,textResponse?:string}>;
+  deadline?: string;
+  draft?: Array<{ questionId: string; selectedOption?: string; textResponse?: string }>;
   startedAt: string;
   submittedAt?: string;
   score: number;

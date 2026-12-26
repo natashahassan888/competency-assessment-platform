@@ -1,13 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Download,
-  Loader2,
-  ShieldCheck,
-  XCircle,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Loader2, ShieldCheck, XCircle } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { BrandLogo } from '../components/BrandLogo';
 import { StatusBadge } from '../components/ui';
@@ -110,11 +103,7 @@ export function VerifyCertificatePage() {
               style={{ fontSize: '0.95rem' }}
               required
             />
-            <button
-              type="submit"
-              className="btn btn-terracotta px-4 flex-shrink-0"
-              disabled={loading}
-            >
+            <button type="submit" className="btn btn-terracotta px-4 flex-shrink-0" disabled={loading}>
               {loading && <Loader2 size={15} className="sa-spin" />}
               {loading ? 'Checking' : 'Verify'}
             </button>
@@ -147,11 +136,15 @@ export function VerifyCertificatePage() {
                     <AlertTriangle size={19} style={{ color: '#A64438' }} />
                   )}
                   <span className="fw-semibold text-ink">
-                    {result.valid ? 'Certificate Verified' : result.isRevoked?'Certificate Revoked':'Certificate Expired'}
+                    {result.valid
+                      ? 'Certificate Verified'
+                      : result.isRevoked
+                        ? 'Certificate Revoked'
+                        : 'Certificate Expired'}
                   </span>
                 </div>
                 <StatusBadge tone={result.valid ? 'success' : 'error'}>
-                  {result.valid ? 'Valid' : result.isRevoked?'Revoked':'Expired'}
+                  {result.valid ? 'Valid' : result.isRevoked ? 'Revoked' : 'Expired'}
                 </StatusBadge>
               </div>
 
@@ -187,7 +180,6 @@ export function VerifyCertificatePage() {
                     <span className="sa-code">{result.certificateCode}</span>
                   </dd>
                 </dl>
-
               </div>
             </div>
           )}

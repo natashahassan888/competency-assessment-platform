@@ -13,8 +13,8 @@ import { AssessmentAttempt } from './assessment-attempt.entity';
 
 @Entity('certificates')
 export class Certificate {
- @Column('jsonb',{nullable:true}) snapshot?:any
- @Column({nullable:true,type:'timestamptz'}) expiresAt?:Date
+  @Column('jsonb', { nullable: true }) snapshot?: any;
+  @Column({ nullable: true, type: 'timestamptz' }) expiresAt?: Date;
 
   @PrimaryGeneratedColumn('uuid')
   id: string;

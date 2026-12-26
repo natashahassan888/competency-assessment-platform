@@ -84,7 +84,9 @@ export function CandidateProfilePage() {
       <div className="sa-card p-4 p-md-5">
         <form onSubmit={handleSave} className="row g-3">
           <div className="col-md-6">
-            <label htmlFor="prof-name" className="form-label">Full Name</label>
+            <label htmlFor="prof-name" className="form-label">
+              Full Name
+            </label>
             <input
               id="prof-name"
               type="text"
@@ -95,7 +97,9 @@ export function CandidateProfilePage() {
             />
           </div>
           <div className="col-md-6">
-            <label htmlFor="prof-exp" className="form-label">Years of Experience</label>
+            <label htmlFor="prof-exp" className="form-label">
+              Years of Experience
+            </label>
             <input
               id="prof-exp"
               type="number"
@@ -107,7 +111,9 @@ export function CandidateProfilePage() {
             />
           </div>
           <div className="col-12">
-            <label htmlFor="prof-headline" className="form-label">Headline</label>
+            <label htmlFor="prof-headline" className="form-label">
+              Headline
+            </label>
             <input
               id="prof-headline"
               type="text"
@@ -118,7 +124,9 @@ export function CandidateProfilePage() {
             />
           </div>
           <div className="col-12">
-            <label htmlFor="prof-skills" className="form-label">Skills</label>
+            <label htmlFor="prof-skills" className="form-label">
+              Skills
+            </label>
             <div
               className="form-control d-flex flex-wrap gap-1 align-items-center"
               style={{ minHeight: 42, padding: '0.35rem 0.5rem' }}
@@ -155,7 +163,9 @@ export function CandidateProfilePage() {
             </div>
           </div>
           <div className="col-12">
-            <label htmlFor="prof-bio" className="form-label">Bio</label>
+            <label htmlFor="prof-bio" className="form-label">
+              Bio
+            </label>
             <textarea
               id="prof-bio"
               className="form-control"
@@ -165,16 +175,35 @@ export function CandidateProfilePage() {
             />
           </div>
           <div className="col-12">
-            <label className="form-label">Import CV
- <input className="form-control" type="file" accept=".pdf,.docx" onChange={async e=>{
- const file=e.target.files?.[0];if(!file)return
- const body=new FormData();body.append('file',file)
- try{const {data}=await apiClient.post('/study/resume',body)
- if(!data.text.trim()){alert('No readable text');return}
- setResumeText(data.text);setSkills([...new Set<string>([...skills,...data.skills])])
- }catch{alert('Choose a readable PDF or DOCX under 3 MB and start Python')}
- }}/></label><br/>
- <label htmlFor="prof-resume"  className="form-label">Resume / Technical Summary</label>
+            <label className="form-label">
+              Import CV
+              <input
+                className="form-control"
+                type="file"
+                accept=".pdf,.docx"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const body = new FormData();
+                  body.append('file', file);
+                  try {
+                    const { data } = await apiClient.post('/study/resume', body);
+                    if (!data.text.trim()) {
+                      alert('No readable text');
+                      return;
+                    }
+                    setResumeText(data.text);
+                    setSkills([...new Set<string>([...skills, ...data.skills])]);
+                  } catch {
+                    alert('Choose a readable PDF or DOCX under 3 MB and start Python');
+                  }
+                }}
+              />
+            </label>
+            <br />
+            <label htmlFor="prof-resume" className="form-label">
+              Resume / Technical Summary
+            </label>
             <textarea
               id="prof-resume"
               className="form-control"
@@ -184,7 +213,9 @@ export function CandidateProfilePage() {
             />
           </div>
           <div className="col-12">
-            <label htmlFor="prof-url" className="form-label">Portfolio / GitHub URL</label>
+            <label htmlFor="prof-url" className="form-label">
+              Portfolio / GitHub URL
+            </label>
             <input
               id="prof-url"
               type="url"

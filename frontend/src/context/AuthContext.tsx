@@ -57,6 +57,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email,
       password,
     });
+    // New recruiters must wait for administrator approval.
+    if (data.user.role === 'RECRUITER' && !data.user.recruiterProfile?.isVerified)
+      throw new Error('Account awaiting administrator approval.');
     localStorage.setItem('sa_token', data.accessToken);
     setToken(data.accessToken);
     setUser(data.user);
@@ -64,7 +67,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = async (payload: RegisterPayload) => {
-    const { data } = await apiClient.post<{ accessToken: string; user: User }>('/auth/register', payload);
+    const { data } = await apiClient.post<{ accessToken: string; user: User }>(
+      '/auth/register',
+      payload,
+    );
+    // New recruiters must wait for administrator approval.
+    if (data.user.role === 'RECRUITER' && !data.user.recruiterProfile?.isVerified)
+      throw new Error('Account awaiting administrator approval.');
     localStorage.setItem('sa_token', data.accessToken);
     setToken(data.accessToken);
     setUser(data.user);
