@@ -813,3 +813,5 @@ button:focus-visible {
 @media(max-width:800px){.entry{display:block}.identity{position:relative;height:210px;padding:24px}.identity h1{font-size:35px;margin-top:26px}.identity>svg{width:45%;opacity:.6}.entry-body{padding:36px 24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 progress{accent-color:#57806c;max-width:100%}summary{cursor:pointer}
+/* Cream heading on the dark public panel. */
+.entry .identity h1,.identity h1{color:#fff9ef!important}
