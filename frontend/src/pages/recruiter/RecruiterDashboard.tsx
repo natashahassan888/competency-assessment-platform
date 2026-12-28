@@ -1,14 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Award,
-  Briefcase,
-  Building2,
-  CheckCircle2,
-  FileText,
-  Plus,
-} from 'lucide-react';
+import { ArrowRight, Award, Briefcase, Building2, CheckCircle2, FileText, Plus } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { Assessment, Certificate, JobPosting } from '../../types';
@@ -119,7 +111,9 @@ export function RecruiterDashboard() {
           )}
           <form onSubmit={handleSaveOrgProfile} className="row g-3">
             <div className="col-md-6">
-              <label htmlFor="org-name" className="form-label">Organization Name</label>
+              <label htmlFor="org-name" className="form-label">
+                Organization Name
+              </label>
               <input
                 id="org-name"
                 type="text"
@@ -130,7 +124,9 @@ export function RecruiterDashboard() {
               />
             </div>
             <div className="col-md-6">
-              <label htmlFor="org-web" className="form-label">Website</label>
+              <label htmlFor="org-web" className="form-label">
+                Website
+              </label>
               <input
                 id="org-web"
                 type="url"
@@ -141,7 +137,9 @@ export function RecruiterDashboard() {
               />
             </div>
             <div className="col-md-6">
-              <label htmlFor="org-industry" className="form-label">Industry</label>
+              <label htmlFor="org-industry" className="form-label">
+                Industry
+              </label>
               <input
                 id="org-industry"
                 type="text"
@@ -151,7 +149,9 @@ export function RecruiterDashboard() {
               />
             </div>
             <div className="col-md-6">
-              <label htmlFor="org-dept" className="form-label">Department</label>
+              <label htmlFor="org-dept" className="form-label">
+                Department
+              </label>
               <input
                 id="org-dept"
                 type="text"
@@ -250,12 +250,7 @@ export function RecruiterDashboard() {
                       {orgCerts.map((cert) => (
                         <tr key={cert.id}>
                           <td>
-                            <Link
-                              to={`/verify/${cert.certificateCode}`}
-                              className="sa-code text-decoration-none"
-                            >
-                              {cert.certificateCode}
-                            </Link>
+                            <span className="sa-code">{cert.certificateCode}</span>
                           </td>
                           <td className="fw-medium text-ink">{cert.candidate?.fullName}</td>
                           <td className="text-taupe">{cert.assessment?.title}</td>
@@ -295,14 +290,12 @@ export function RecruiterDashboard() {
               <>
                 <div className="d-flex flex-column gap-3 flex-grow-1">
                   {activeJobs.slice(0, 5).map((job) => (
-                    <div
-                      key={job.id}
-                      className="pb-2 border-bottom"
-                      style={{ borderColor: '#EFEAE0' }}
-                    >
+                    <div key={job.id} className="pb-2 border-bottom" style={{ borderColor: '#EFEAE0' }}>
                       <div className="fw-semibold text-ink small">{job.title}</div>
                       <div className="d-flex align-items-center gap-2 mt-1">
-                        <StatusBadge tone="success" dot>Active</StatusBadge>
+                        <StatusBadge tone="success" dot>
+                          Active
+                        </StatusBadge>
                         <span className="text-taupe" style={{ fontSize: '0.78rem' }}>
                           {job.applicationCount || 0} applicants
                         </span>

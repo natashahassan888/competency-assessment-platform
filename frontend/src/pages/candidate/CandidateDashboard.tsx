@@ -1,13 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Award,
-  CalendarClock,
-  CheckCircle2,
-  Clock,
-  FileText,
-} from 'lucide-react';
+import { ArrowRight, Award, CalendarClock, CheckCircle2, Clock, FileText } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -50,20 +43,33 @@ export function CandidateDashboard() {
   const firstName = user?.fullName?.split(' ')[0] || 'there';
   const graded = attempts.filter((a) => a.status === 'GRADED');
   const passedCount = graded.filter((a) => a.passed).length;
-  const pendingAssignments = assignments.filter((a) => a.status !== 'COMPLETED');
+  const pendingAssignments = assignments.filter(
+    (a) =>
+      !attempts.some((t) => t.assessmentId === a.assessmentId && t.status === 'REVIEW') &&
+      a.status !== 'COMPLETED',
+  );
   const nextAssignment =
     pendingAssignments.find((a) => a.status === 'IN_PROGRESS') || pendingAssignments[0] || null;
 
   return (
     <div className="sa-reveal">
+      {graded.length > 0 && (
+        <div className="sa-card p-3 mb-3">
+          <strong>Recent scores</strong>
+          {graded.slice(0, 4).map((t) => (
+            <div key={t.id} className="d-flex flex-wrap gap-3 align-items-center mt-2">
+              <span className="me-auto">{t.assessment?.title}</span>
+              <progress value={t.percentage} max={100} />
+              {t.percentage}%
+            </div>
+          ))}
+        </div>
+      )}
       {/* Greeting */}
       <div className="mb-4">
         <h2 className="fw-bold text-ink mb-1" style={{ fontSize: '1.65rem' }}>
           Welcome back, {firstName}
         </h2>
-        <p className="text-taupe small mb-0">
-          Here&apos;s your assessment progress and next steps.
-        </p>
       </div>
 
       {/* 3 Stat Cards */}
@@ -135,7 +141,9 @@ export function CandidateDashboard() {
                     <div className="fw-semibold text-ink" style={{ fontSize: '1.02rem' }}>
                       {nextAssignment.assessment?.title || 'Assigned Assessment'}
                     </div>
-                    <StatusBadge tone={nextAssignment.status === 'IN_PROGRESS' ? 'warning' : 'terracotta'}>
+                    <StatusBadge
+                      tone={nextAssignment.status === 'IN_PROGRESS' ? 'warning' : 'terracotta'}
+                    >
                       {nextAssignment.status === 'IN_PROGRESS' ? 'In Progress' : 'Assigned'}
                     </StatusBadge>
                   </div>
@@ -229,15 +237,15 @@ export function CandidateDashboard() {
                     <tbody>
                       {attempts.slice(0, 5).map((a) => (
                         <tr key={a.id}>
-                          <td className="fw-medium text-ink">
-                            {a.assessment?.title || 'Assessment'}
-                          </td>
+                          <td className="fw-medium text-ink">{a.assessment?.title || 'Assessment'}</td>
                           <td className="fw-semibold text-ink">
                             {a.status === 'GRADED' ? `${a.percentage}%` : '—'}
                           </td>
                           <td>
                             {a.status === 'IN_PROGRESS' ? (
                               <StatusBadge tone="warning">In Progress</StatusBadge>
+                            ) : a.status === 'REVIEW' ? (
+                              <StatusBadge tone="warning">In review</StatusBadge>
                             ) : a.passed ? (
                               <StatusBadge tone="success">Passed</StatusBadge>
                             ) : (
@@ -304,7 +312,11 @@ export function CandidateDashboard() {
             ) : (
               <div className="d-flex flex-column gap-3 flex-grow-1">
                 {recommendations.recommendations.slice(0, 2).map((rec) => (
-                  <div key={rec.assessment_id} className="p-3 rounded border" style={{ borderColor: '#E4DCD0' }}>
+                  <div
+                    key={rec.assessment_id}
+                    className="p-3 rounded border"
+                    style={{ borderColor: '#E4DCD0' }}
+                  >
                     <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
                       <div className="fw-semibold text-ink small">{rec.title}</div>
                       <StatusBadge tone="terracotta">{rec.relevance_score}%</StatusBadge>

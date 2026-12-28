@@ -94,6 +94,9 @@ export class UpdateQuestionDto {
 }
 
 export class CreateAssessmentDto {
+  @IsOptional() @IsInt() @Min(1) @Max(10) attemptLimit?: number;
+  @IsOptional() @IsBoolean() certify?: boolean;
+
   @ApiProperty({ example: 'Full-Stack TypeScript Competency' })
   @IsString()
   @MinLength(3)
@@ -159,6 +162,9 @@ export class CreateAssessmentDto {
 }
 
 export class UpdateAssessmentDto {
+  @IsOptional() @IsInt() @Min(1) @Max(10) attemptLimit?: number;
+  @IsOptional() @IsBoolean() certify?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

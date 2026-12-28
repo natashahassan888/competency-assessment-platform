@@ -1,8 +1,94 @@
 import { SkillPicker } from '../../components/SkillPicker';
 import React, { useState } from 'react';
-import { CheckCircle2, Loader2, X } from 'lucide-react';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+
+// Split the extracted PDF text into editable profile fields.
+function readProfile(text: string, detected: string[]) {
+  const sections: Record<string, string[]> = { header: [] };
+  let section = 'header';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw
+      .trim()
+      .replace(/^[•▪-]\s*/, '')
+      .replace(/\s+/g, ' ');
+    const title = line.toLowerCase().replace(/:$/, '');
+    if (
+      /^(profile|about me|summary|professional summary|technical skills|skills|core skills|(?:work |professional )?experience|(?:selected |personal )?projects|education|certifications|languages|references|interests|awards)$/.test(
+        title,
+      )
+    ) {
+      section = title.split(' ').pop()!;
+      sections[section] ??= [];
+    } else if (line) sections[section].push(line);
+  }
+  const header = sections.header.filter(
+    (s) => !/^(cv|resume|curriculum vitae)$/i.test(s),
+  );
+  const name = header[0] || '';
+  const fullName =
+    /^[\p{L}][\p{L}\p{M}.'’ -]{1,149}$/u.test(name) &&
+    name.split(' ').length <= 6 &&
+    !/developer|engineer|manager|designer|analyst/i.test(name)
+      ? name
+      : '';
+  const title = header[fullName ? 1 : 0] || '';
+  const headline =
+    title.length <= 180 &&
+    /developer|engineer|manager|designer|analyst|student|intern|specialist|consultant|scientist|architect|lead|assistant|accountant|writer|officer|administrator|researcher/i.test(
+      title,
+    ) &&
+    !/@|https?:/.test(title)
+      ? title
+      : '';
+  const bio = (sections.profile || sections.summary || sections.me || [])
+    .join(' ')
+    .slice(0, 2000);
+
+  // Prefer explicit skill lists. Fall back to the Python keyword matches.
+  const listed = (sections.skills || [])
+    .flatMap((line) => line.replace(/^[^:]{1,30}:\s*/, '').split(/[,;|]/))
+    .map((s) => s.trim())
+    .filter(
+      (s) =>
+        !/^(frontend|backend|data and tools|tools|frameworks|databases|programming languages|front end|back end)$/i.test(
+          s,
+        ) && /^[\p{L}][\p{L}\p{M}\d .+#&()'’/_:-]{0,59}$/u.test(s),
+    );
+  const skills = Array.from(
+    new Map(
+      (listed.length ? listed : detected).map((s) => [s.toLowerCase(), s]),
+    ).values(),
+  );
+
+  // Keep concrete achievements and omit contact details and section labels.
+  const highlights = (lines: string[] = []) =>
+    lines.filter(
+      (s) => s.length > 32 && !/@|https?:/.test(s) && /[.!?]$/.test(s),
+    );
+  const work = highlights(sections.experience);
+  const projects = highlights(sections.projects);
+  const summary = [
+    ...work.slice(0, 2),
+    ...projects.slice(0, 1),
+    ...(projects.length > 1 ? projects.slice(-1) : []),
+  ]
+    .join('\n')
+    .slice(0, 900);
+  const link = text.match(
+    /(?:https?:\/\/)?github\.com\/[\w.-]+|(?:portfolio|website)\s*:?\s*(https?:\/\/[^\s]+)/i,
+  );
+  const url = link?.[1] || link?.[0] || '';
+  return {
+    fullName,
+    headline,
+    bio,
+    skills,
+    summary: summary || skills.join(', '),
+    url: url && !/^https?:/i.test(url) ? 'https://' + url : url,
+  };
+}
 
 export function CandidateProfilePage() {
   const { user, refreshProfile } = useAuth();
@@ -13,15 +99,28 @@ export function CandidateProfilePage() {
   const [bio, setBio] = useState(profile?.bio || '');
   const [skills, setSkills] = useState<string[]>(profile?.skills || []);
   const [skillDraft, setSkillDraft] = useState('');
-  const [experienceYears, setExperienceYears] = useState(profile?.experienceYears || 0);
+  const [experienceYears, setExperienceYears] = useState(
+    profile?.experienceYears || 0,
+  );
   const [resumeText, setResumeText] = useState(profile?.resumeText || '');
   const [portfolioUrl, setPortfolioUrl] = useState(profile?.portfolioUrl || '');
   const [savedMsg, setSavedMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const [reading, setReading] = useState(false);
+  const [review, setReview] = useState('');
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (reading) return;
+    if (
+      review &&
+      fullName.trim() !== user?.fullName &&
+      !window.confirm(
+        `Change the profile name from ${user?.fullName} to ${fullName}? Your sign-in email stays the same.`,
+      )
+    )
+      return;
     setSaving(true);
     setSavedMsg('');
     setErrorMsg('');
@@ -44,6 +143,7 @@ export function CandidateProfilePage() {
       setSkills(finalSkills);
       setSkillDraft('');
       await refreshProfile();
+      setReview('');
       setSavedMsg('Profile saved.');
     } catch (err: any) {
       setErrorMsg(err.response?.data?.message || 'Could not save profile.');
@@ -73,6 +173,106 @@ export function CandidateProfilePage() {
 
       <div className="sa-card p-4 p-md-5">
         <form onSubmit={handleSave} className="row g-3">
+          <div className="col-12">
+            {' '}
+            <label className="form-label">
+              Import CV
+              <input
+                className="form-control"
+                type="file"
+                disabled={saving || reading}
+                accept=".pdf,.docx"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  e.target.value = '';
+                  setSavedMsg('');
+                  setErrorMsg('');
+                  if (
+                    !/\.(pdf|docx)$/i.test(file.name) ||
+                    !file.size ||
+                    file.size > 3000000
+                  ) {
+                    setErrorMsg('Choose a PDF or DOCX up to 3 MB.');
+                    return;
+                  }
+                  setReading(true);
+                  const body = new FormData();
+                  body.append('file', file);
+                  try {
+                    const { data } = await apiClient.post(
+                      '/study/resume',
+                      body,
+                    );
+                    if (!data.text.trim()) {
+                      setErrorMsg(
+                        'No text found. For a scanned CV, use a searchable PDF or paste the text below.',
+                      );
+                      return;
+                    }
+                    // Only update the draft. Save Profile writes to the database.
+                    const cv = readProfile(data.text, data.skills || []);
+                    if (
+                      !cv.fullName &&
+                      !cv.headline &&
+                      !cv.bio &&
+                      !cv.summary &&
+                      !cv.url
+                    ) {
+                      setErrorMsg(
+                        'No profile fields recognised. Enter your details manually.',
+                      );
+                      return;
+                    }
+                    const changedName =
+                      cv.fullName && cv.fullName !== user?.fullName;
+                    if (cv.fullName) setFullName(cv.fullName);
+                    if (cv.headline) setHeadline(cv.headline);
+                    if (cv.bio) setBio(cv.bio);
+                    if (cv.skills.length) {
+                      setSkills(cv.skills);
+                      setSkillDraft('');
+                    }
+                    if (cv.summary) setResumeText(cv.summary);
+                    if (cv.url) setPortfolioUrl(cv.url);
+                    setReview(
+                      (changedName
+                        ? `This CV says ${cv.fullName}. You are signed in as ${user?.fullName}. `
+                        : '') +
+                        'Unsaved preview. Skills found replace the list. Missing fields keep existing values. Check experience and portfolio before saving.',
+                    );
+                  } catch (error: any) {
+                    const status = error.response?.status;
+                    const reason = error.response?.data?.message;
+                    if (!status)
+                      setErrorMsg(
+                        'Cannot reach the backend. Check the NestJS terminal.',
+                      );
+                    else if (status === 401)
+                      setErrorMsg('Sign in again to import your CV.');
+                    else if (status === 503)
+                      setErrorMsg(
+                        'Cannot reach Python. Check the AI service and AI_SERVICE_URL.',
+                      );
+                    else if (status === 413)
+                      setErrorMsg('File exceeds the upload limit.');
+                    else
+                      setErrorMsg(
+                        'Import failed (' +
+                          status +
+                          '). ' +
+                          (reason || 'Check the server logs.'),
+                      );
+                  } finally {
+                    setReading(false);
+                  }
+                }}
+              />
+            </label>
+            <div role="status" className="small">
+              {reading ? 'Reading CV…' : review}
+            </div>
+          </div>
           <div className="col-md-6">
             <label htmlFor="prof-name" className="form-label">
               Full Name
@@ -142,38 +342,8 @@ export function CandidateProfilePage() {
             />
           </div>
           <div className="col-12">
-            <label className="form-label">
-              Import CV
-              <input
-                className="form-control"
-                type="file"
-                accept=".pdf,.docx"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  if (!/\.(pdf|docx)$/i.test(file.name) || !file.size || file.size > 3000000) {
-                    setErrorMsg('Choose a PDF or DOCX up to 3 MB.');
-                    return;
-                  }
-                  const body = new FormData();
-                  body.append('file', file);
-                  try {
-                    const { data } = await apiClient.post('/study/resume', body);
-                    if (!data.text.trim()) {
-                      alert('No readable text');
-                      return;
-                    }
-                    setResumeText(data.text);
-                    setSkills([...new Set<string>([...skills, ...data.skills])]);
-                  } catch {
-                    alert('Choose a readable PDF or DOCX under 3 MB and start Python');
-                  }
-                }}
-              />
-            </label>
-            <br />
             <label htmlFor="prof-resume" className="form-label">
-              Resume / Technical Summary
+              Technical Summary
             </label>
             <textarea
               id="prof-resume"
@@ -199,7 +369,11 @@ export function CandidateProfilePage() {
             />
           </div>
           <div className="col-12 pt-2">
-            <button className="btn btn-terracotta px-4" type="submit" disabled={saving}>
+            <button
+              className="btn btn-terracotta px-4"
+              type="submit"
+              disabled={saving || reading}
+            >
               {saving && <Loader2 size={15} className="sa-spin" />}
               {saving ? 'Saving...' : 'Save Profile'}
             </button>

@@ -1,9 +1,7 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { checkSQL } from './sql';
+import { User, AuditLog, Question } from '../../database/entities';
+import { LessThan, EntityManager } from 'typeorm';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -38,223 +36,269 @@ export class AttemptsService {
   ) {}
 
   async startAttempt(assessmentId: string, candidateId: string) {
-    const assessment = await this.assessmentRepo.findOne({
-      where: { id: assessmentId },
-      relations: ['questions', 'category', 'competencies'],
-      order: { questions: { orderIndex: 'ASC' } },
-    });
-    if (!assessment || !assessment.isPublished) {
-      throw new NotFoundException('Published assessment not found');
-    }
-
-    const assignment = await this.assignmentRepo.findOne({
-      where: { assessmentId, candidateId },
-    });
-    if (assignment && assignment.status === AssignmentStatus.ASSIGNED) {
-      assignment.status = AssignmentStatus.IN_PROGRESS;
-      await this.assignmentRepo.save(assignment);
-    }
-
-    const existingInProgress = await this.attemptRepo.findOne({
-      where: { assessmentId, candidateId, status: AttemptStatus.IN_PROGRESS },
-    });
-
-    const attempt =
-      existingInProgress ??
-      (await this.attemptRepo.save(
-        this.attemptRepo.create({
-          assessmentId,
-          candidateId,
-          status: AttemptStatus.IN_PROGRESS,
-          maxScore: (assessment.questions || []).reduce((sum, q) => sum + q.points, 0),
-        }),
-      ));
-
-    const sanitizedQuestions = (assessment.questions || []).map((q) => ({
-      id: q.id,
-      prompt: q.prompt,
-      type: q.type,
-      options: q.options,
-      points: q.points,
-      orderIndex: q.orderIndex,
-    }));
-
-    return {
-      attempt,
-      assessment: {
-        id: assessment.id,
-        title: assessment.title,
-        description: assessment.description,
-        instructions: assessment.instructions,
-        durationMinutes: assessment.durationMinutes,
-        passingScore: assessment.passingScore,
-        difficulty: assessment.difficulty,
-        category: assessment.category,
-        competencies: assessment.competencies,
-        questions: sanitizedQuestions,
-      },
-    };
-  }
-
-  async submitAttempt(attemptId: string, candidateId: string, dto: SubmitAttemptDto) {
-    const attempt = await this.attemptRepo.findOne({
-      where: { id: attemptId },
-      relations: ['assessment', 'assessment.questions', 'assessment.category'],
-    });
-    if (!attempt) {
-      throw new NotFoundException('Assessment attempt not found');
-    }
-    if (attempt.candidateId !== candidateId) {
-      throw new ForbiddenException('You cannot submit another user attempt');
-    }
-    if (attempt.status === AttemptStatus.GRADED) {
-      throw new BadRequestException('This attempt has already been submitted and graded');
-    }
-
-    const questions = attempt.assessment.questions || [];
-    const answerMap = new Map(dto.answers.map((a) => [a.questionId, a]));
-
-    let totalScore = 0;
-    let maxScore = 0;
-    const savedAnswers: AttemptAnswer[] = [];
-
-    for (const q of questions) {
-      maxScore += q.points;
-      const submitted = answerMap.get(q.id);
-      let isCorrect = false;
-      let earnedPoints = 0;
-      let aiFeedback: Record<string, any> | undefined;
-
-      if (q.type === QuestionType.MCQ) {
-        const chosen = (submitted?.selectedOption || '').trim();
-        isCorrect = chosen.length > 0 && chosen.toLowerCase() === q.correctAnswer.trim().toLowerCase();
-        earnedPoints = isCorrect ? q.points : 0;
-      } else {
-        const text = (submitted?.textResponse || '').trim();
-        const evaluation = await this.aiClient.evaluateResponse({
-          question_prompt: q.prompt,
-          reference_answer: q.correctAnswer,
-          rubric_keywords: q.rubricKeywords || [],
-          candidate_response: text,
-          max_points: q.points,
-        });
-        earnedPoints = evaluation.earned_points;
-        isCorrect = evaluation.percentage >= 60;
-        aiFeedback = evaluation;
+    // Two tabs must resume the same attempt.
+    return this.attemptRepo.manager.transaction(async (manager) => {
+      await manager.findOneOrFail(User, {
+        where: { id: candidateId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const attempts = manager.getRepository(AssessmentAttempt);
+      const assignments = manager.getRepository(AssessmentAssignment);
+      const assessment = await this.assessmentRepo.findOne({
+        where: { id: assessmentId },
+        relations: ['questions', 'category', 'competencies'],
+        order: { questions: { orderIndex: 'ASC' } },
+      });
+      if (!assessment || !assessment.isPublished) {
+        throw new NotFoundException('Published assessment not found');
       }
 
-      totalScore += earnedPoints;
-      savedAnswers.push(
-        this.answerRepo.create({
-          attemptId: attempt.id,
+      const assignment = await assignments.findOne({
+        where: { assessmentId, candidateId },
+      });
+      if (!assessment.questions?.length) throw new BadRequestException('Empty test');
+      const previous = await attempts.findBy({ assessmentId, candidateId });
+      if (previous.some((a) => a.status === AttemptStatus.REVIEW))
+        throw new BadRequestException('Waiting for review');
+      if (assignment?.dueDate && +assignment.dueDate <= Date.now())
+        throw new BadRequestException('Deadline passed');
+      if (previous.filter((a) => a.status === AttemptStatus.GRADED).length >= assessment.attemptLimit)
+        throw new BadRequestException('Attempt limit reached');
+      if (assignment && assignment.status === AssignmentStatus.ASSIGNED) {
+        assignment.status = AssignmentStatus.IN_PROGRESS;
+        await assignments.save(assignment);
+      }
+
+      const existingInProgress = await attempts.findOne({
+        where: { assessmentId, candidateId, status: AttemptStatus.IN_PROGRESS },
+      });
+
+      const attempt =
+        existingInProgress ??
+        (await attempts.save(
+          attempts.create({
+            assessmentId,
+            candidateId,
+            status: AttemptStatus.IN_PROGRESS,
+            deadline: new Date(
+              Math.min(
+                assignment?.dueDate?.getTime() ?? Infinity,
+                Date.now() + assessment.durationMinutes * 60000,
+              ),
+            ),
+            maxScore: (assessment.questions || []).reduce((sum, q) => sum + q.points, 0),
+          }),
+        ));
+
+      const sanitizedQuestions = (assessment.questions || []).map((q) => ({
+        id: q.id,
+        prompt: q.prompt,
+        type: q.type,
+        options: q.options,
+        points: q.points,
+        orderIndex: q.orderIndex,
+      }));
+
+      return {
+        attempt,
+        assessment: {
+          id: assessment.id,
+          title: assessment.title,
+          description: assessment.description,
+          instructions: assessment.instructions,
+          durationMinutes: assessment.durationMinutes,
+          passingScore: assessment.passingScore,
+          difficulty: assessment.difficulty,
+          category: assessment.category,
+          competencies: assessment.competencies,
+          questions: sanitizedQuestions,
+        },
+      };
+    });
+  }
+  // Submit the last saved work even when the browser is closed.
+  onApplicationBootstrap() {
+    const timer = setInterval(async () => {
+      try {
+        const rows = await this.attemptRepo.find({
+          where: { status: AttemptStatus.IN_PROGRESS, deadline: LessThan(new Date()) },
+          take: 20,
+        });
+        for (const a of rows) await this.submitAttempt(a.id, a.candidateId, { answers: [] });
+      } catch (e) {
+        console.warn('Expiry check will retry');
+      }
+    }, 30000);
+    timer.unref();
+  }
+
+  // Hold the row lock until the whole change succeeds.
+  async submitAttempt(id: string, candidateId: string, dto: SubmitAttemptDto, draft = false) {
+    return this.attemptRepo.manager.transaction(async (m) => {
+      const a = await m.findOne(AssessmentAttempt, {
+        where: { id, candidateId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!a || a.status !== AttemptStatus.IN_PROGRESS) throw new BadRequestException('Session closed');
+      const exam = await m.findOneByOrFail(Assessment, { id: a.assessmentId });
+      const deadline = a.deadline?.getTime() ?? +a.startedAt + exam.durationMinutes * 60000;
+      if (Date.now() < deadline) a.draft = dto.answers;
+      else if (draft) throw new BadRequestException('Time expired');
+      if (draft) {
+        await m.save(a);
+        return { saved: true };
+      }
+      const questions = await m.findBy(Question, { assessmentId: exam.id });
+      let human = false;
+      a.submittedAt = new Date();
+      a.maxScore = questions.reduce((s, q) => s + q.points, 0);
+      if (!a.maxScore) throw new BadRequestException('No questions');
+      a.answers = [];
+      for (const q of questions) {
+        const input = a.draft.find((x) => x.questionId === q.id) || {};
+        const answer = m.create(AttemptAnswer, {
           questionId: q.id,
-          selectedOption: submitted?.selectedOption,
-          textResponse: submitted?.textResponse,
-          isCorrect,
-          earnedPoints,
-          aiFeedback,
+          attemptId: id,
+          selectedOption: input.selectedOption,
+          textResponse: input.textResponse,
+        });
+        answer.question = q;
+        if (q.type === QuestionType.MCQ)
+          answer.isCorrect =
+            !!input.selectedOption && input.selectedOption.trim() === q.correctAnswer.trim();
+        else if (q.type === QuestionType.SQL)
+          answer.isCorrect = await checkSQL(input.textResponse || '');
+        else {
+          human = true;
+          // Suggestions are optional. A reviewer always sets written marks.
+          try {
+            answer.aiFeedback = await this.aiClient.evaluateResponse({
+              question_prompt: q.prompt,
+              reference_answer: q.correctAnswer,
+              rubric_keywords: q.rubricKeywords,
+              candidate_response: input.textResponse || '',
+              max_points: q.points,
+            });
+          } catch {
+            answer.aiFeedback = { feedback: 'Manual review required' };
+          }
+        }
+        answer.earnedPoints = answer.isCorrect ? q.points : 0;
+        a.answers.push(answer);
+      }
+      a.draft = [];
+      await m.save(a.answers);
+      if (human) {
+        a.status = AttemptStatus.REVIEW;
+        await m.save(a);
+        await m.save(AuditLog, {
+          actorId: candidateId,
+          entityType: 'AssessmentAttempt',
+          entityId: id,
+          action: 'REVIEW_REQUESTED',
+        });
+        return { attempt: { id, status: a.status }, certificate: null };
+      }
+      return this.finish(m, a, exam, candidateId);
+    });
+  }
+
+  // Written marks are limited to the creator or an administrator.
+  queue(uid: string, role: string) {
+    return this.attemptRepo.find({
+      where: {
+        status: AttemptStatus.REVIEW,
+        ...(role === 'ADMIN' ? {} : { assessment: { createdById: uid } }),
+      },
+      relations: ['candidate', 'assessment', 'answers', 'answers.question'],
+    });
+  }
+  async review(id: string, uid: string, role: string, b: any) {
+    return this.attemptRepo.manager.transaction(async (m) => {
+      const a = await m.findOne(AssessmentAttempt, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!a || a.status !== AttemptStatus.REVIEW) throw new BadRequestException('Already closed');
+      const exam = await m.findOneByOrFail(Assessment, { id: a.assessmentId });
+      if (role !== 'ADMIN' && exam.createdById !== uid) throw new ForbiddenException();
+      a.answers = await m.find(AttemptAnswer, { where: { attemptId: id }, relations: ['question'] });
+      for (const answer of a.answers) {
+        if (['MCQ', 'SQL'].includes(answer.question.type)) continue;
+        const mark = b.marks?.[answer.id];
+        const max = answer.question.points;
+        if (
+          !Number.isFinite(mark) ||
+          mark < 0 ||
+          mark > max ||
+          typeof b.feedback !== 'string' ||
+          !b.feedback.trim()
+        )
+          throw new BadRequestException('Enter marks and feedback');
+        answer.earnedPoints = mark;
+        answer.isCorrect = mark >= max * 0.6;
+        answer.aiFeedback = { feedback: b.feedback.slice(0, 1500), reviewed: true };
+      }
+      await m.save(a.answers);
+      return this.finish(m, a, exam, uid);
+    });
+  }
+
+  // Commit results, the profile, assignment and optional award together.
+  private async finish(m: EntityManager, a: AssessmentAttempt, exam: Assessment, actorId: string) {
+    a.score = a.answers!.reduce((s, x) => s + x.earnedPoints, 0);
+    a.percentage = +((100 * a.score) / a.maxScore).toFixed(2);
+    a.passed = a.percentage >= exam.passingScore;
+    a.status = AttemptStatus.GRADED;
+    const candidateId = a.candidateId;
+    const previous = await m.findBy(AssessmentAttempt, { candidateId, status: AttemptStatus.GRADED });
+    const mean = +(
+      [...previous, a].reduce((s, x) => s + x.percentage, 0) /
+      (previous.length + 1)
+    ).toFixed(2);
+    const level =
+      mean >= 90 ? 'EXPERT' : mean >= 80 ? 'ADVANCED' : mean >= 60 ? 'INTERMEDIATE' : 'FOUNDATIONAL';
+    a.aiAnalysis = {
+      readiness_score: mean,
+      competency_level: level,
+      summary: 'Mean of graded attempts',
+      strengths: [],
+      growth_areas: [],
+    };
+    await m.save(a);
+    await m.update(
+      CandidateProfile,
+      { userId: candidateId },
+      { readinessScore: mean, competencyLevel: level },
+    );
+    await m.update(
+      AssessmentAssignment,
+      { candidateId, assessmentId: exam.id },
+      { status: AssignmentStatus.COMPLETED, completedAt: new Date() },
+    );
+    let certificate: Certificate | null = null;
+    if (a.passed && exam.certify) {
+      certificate = await m.save(
+        m.create(Certificate, {
+          candidateId,
+          assessmentId: exam.id,
+          attemptId: a.id,
+          certificateCode: 'SA-' + uuidv4().toUpperCase(),
+          title: exam.title + ' Certification',
+          scorePercentage: a.percentage,
+          competencyTier:
+            a.percentage >= 90 ? 'DISTINCTION' : a.percentage >= 80 ? 'MERIT' : 'CERTIFIED',
         }),
       );
     }
-
-    await this.answerRepo.save(savedAnswers);
-
-    const percentage = maxScore > 0 ? Number(((totalScore / maxScore) * 100).toFixed(2)) : 0;
-    const passed = percentage >= attempt.assessment.passingScore;
-    const now = new Date();
-
-    attempt.score = Number(totalScore.toFixed(2));
-    attempt.maxScore = maxScore;
-    attempt.percentage = percentage;
-    attempt.passed = passed;
-    attempt.status = AttemptStatus.GRADED;
-    attempt.submittedAt = now;
-
-    // Update Candidate Competency Profile via AI Service
-    const profile = await this.profileRepo.findOne({ where: { userId: candidateId } });
-    const allAttempts = await this.attemptRepo.find({
-      where: { candidateId, status: AttemptStatus.GRADED },
-      relations: ['assessment', 'assessment.category'],
-    });
-    const combinedAttempts = [
-      ...allAttempts.filter((a) => a.id !== attempt.id),
-      attempt,
-    ];
-
-    const durationMs = Math.max(attempt.assessment.durationMinutes * 60 * 1000, 60_000);
-    const aiProfile = await this.aiClient.assessCompetency({
-      attempts: combinedAttempts.map((a) => {
-        const elapsed = a.submittedAt
-          ? Math.max(10_000, new Date(a.submittedAt).getTime() - new Date(a.startedAt).getTime())
-          : durationMs * 0.7;
-        return {
-          category: a.assessment?.category?.name || 'General',
-          score_percentage: a.percentage,
-          difficulty: a.assessment?.difficulty || 'INTERMEDIATE',
-          time_spent_ratio: Math.min(Math.max(elapsed / durationMs, 0.1), 1.5),
-        };
-      }),
-      skills_count: profile?.skills?.length ?? 0,
-      experience_years: profile?.experienceYears ?? 0,
-    });
-
-    attempt.aiAnalysis = aiProfile;
-    await this.attemptRepo.save(attempt);
-
-    if (profile) {
-      profile.readinessScore = aiProfile.readiness_score;
-      profile.competencyLevel = aiProfile.competency_level;
-      await this.profileRepo.save(profile);
-    }
-
-    let issuedCertificate: Certificate | null = null;
-    if (passed) {
-      const existingCert = await this.certRepo.findOne({ where: { attemptId: attempt.id } });
-      if (!existingCert) {
-        const code = `SA-${new Date().getFullYear()}-${uuidv4().slice(0, 8).toUpperCase()}`;
-        const tier = percentage >= 90 ? 'DISTINCTION' : percentage >= 80 ? 'MERIT' : 'CERTIFIED';
-        issuedCertificate = await this.certRepo.save(
-          this.certRepo.create({
-            certificateCode: code,
-            title: `${attempt.assessment.title} Certification`,
-            candidateId,
-            assessmentId: attempt.assessmentId,
-            attemptId: attempt.id,
-            scorePercentage: percentage,
-            competencyTier: tier,
-          }),
-        );
-        await this.auditService.log({
-          actorId: candidateId,
-          action: 'CERTIFICATE_ISSUED',
-          entityType: 'Certificate',
-          entityId: issuedCertificate.id,
-          metadata: { certificateCode: issuedCertificate.certificateCode, score: percentage },
-        });
-      }
-    }
-
-    await this.auditService.log({
-      actorId: candidateId,
-      action: 'ASSESSMENT_SUBMITTED',
+    await m.save(AuditLog, {
+      actorId,
+      action: 'ASSESSMENT_GRADED',
       entityType: 'AssessmentAttempt',
-      entityId: attempt.id,
-      metadata: { assessmentId: attempt.assessmentId, percentage, passed },
+      entityId: a.id,
+      metadata: { score: a.percentage, certificate: certificate?.id },
     });
-
-    const assignment = await this.assignmentRepo.findOne({
-      where: { assessmentId: attempt.assessmentId, candidateId },
-    });
-    if (assignment) {
-      assignment.status = AssignmentStatus.COMPLETED;
-      assignment.completedAt = now;
-      await this.assignmentRepo.save(assignment);
-    }
-
-    return {
-      attempt: await this.getAttemptDetail(attempt.id, candidateId, UserRole.CANDIDATE),
-      certificate: issuedCertificate,
-    };
+    return { attempt: await this.getAttemptDetail(a.id, candidateId, 'CANDIDATE', m), certificate };
   }
 
   findMine(candidateId: string) {
@@ -265,18 +309,22 @@ export class AttemptsService {
     });
   }
 
-  async getAttemptDetail(attemptId: string, userId: string, userRole: string) {
-    const attempt = await this.attemptRepo.findOne({
-      where: { id: attemptId },
+  // Do not return answer keys to learners.
+  async getAttemptDetail(id: string, uid: string, role: string, m = this.attemptRepo.manager) {
+    const a = await m.findOne(AssessmentAttempt, {
+      where: { id },
       relations: ['assessment', 'assessment.category', 'answers', 'answers.question', 'candidate'],
     });
-    if (!attempt) {
-      throw new NotFoundException('Attempt not found');
+    if (!a) throw new NotFoundException();
+    if (role === 'RECRUITER' && a.assessment.createdById !== uid) throw new ForbiddenException();
+    if (role === 'CANDIDATE') {
+      if (a.candidateId !== uid) throw new ForbiddenException();
+      for (const x of a.answers!) {
+        x.question.correctAnswer = '';
+        x.question.rubricKeywords = [];
+        if (a.status === AttemptStatus.REVIEW) x.aiFeedback = undefined;
+      }
     }
-    if (userRole === UserRole.CANDIDATE && attempt.candidateId !== userId) {
-      throw new ForbiddenException('Access denied');
-    }
-    const certificate = await this.certRepo.findOne({ where: { attemptId: attempt.id } });
-    return { ...attempt, certificate };
+    return { ...a, certificate: await m.findOneBy(Certificate, { attemptId: id }) };
   }
 }

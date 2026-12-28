@@ -20,6 +20,13 @@ export function AttemptResultPage() {
       .finally(() => setLoading(false));
   }, [attemptId]);
 
+  if (attempt?.status === 'REVIEW')
+    return (
+      <div className="sa-card p-4">
+        <h2>Waiting for review</h2>
+        <Link to="/candidate">Back to dashboard</Link>
+      </div>
+    );
   if (loading) {
     return <LoadingState label="Loading assessment result..." />;
   }
@@ -36,7 +43,10 @@ export function AttemptResultPage() {
   return (
     <div className="mx-auto sa-reveal" style={{ maxWidth: 860 }}>
       <div className="mb-3">
-        <Link to="/candidate" className="small text-taupe text-decoration-none d-inline-flex align-items-center gap-1">
+        <Link
+          to="/candidate"
+          className="small text-taupe text-decoration-none d-inline-flex align-items-center gap-1"
+        >
           <ArrowLeft size={14} />
           Back to Dashboard
         </Link>
@@ -70,12 +80,14 @@ export function AttemptResultPage() {
             <div className="d-flex align-items-center gap-2">
               <Award size={18} />
               <div>
-                <div className="fw-semibold">Certificate Issued: {attempt.certificate.certificateCode}</div>
+                <div className="fw-semibold">
+                  Certificate Issued: {attempt.certificate.certificateCode}
+                </div>
                 <div className="small">Standing: {attempt.certificate.competencyTier}</div>
               </div>
             </div>
-            <Link to={`/verify/${attempt.certificate.certificateCode}`} className="btn btn-sm btn-sage">
-              Verify Credential
+            <Link to="/candidate/certificates" className="btn btn-sm btn-sage">
+              My certificates
             </Link>
           </div>
         )}
@@ -83,7 +95,8 @@ export function AttemptResultPage() {
         {attempt.aiAnalysis && (
           <div className="sa-subpanel p-3 mt-3 small">
             <div className="fw-semibold text-ink mb-1">
-              Competency Level: {attempt.aiAnalysis.competency_level} · Readiness: {attempt.aiAnalysis.readiness_score}%
+              Competency Level: {attempt.aiAnalysis.competency_level} · Readiness:{' '}
+              {attempt.aiAnalysis.readiness_score}%
             </div>
             <div className="text-taupe">{attempt.aiAnalysis.summary}</div>
           </div>

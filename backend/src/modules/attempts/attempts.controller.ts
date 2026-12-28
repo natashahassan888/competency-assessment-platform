@@ -37,6 +37,21 @@ export class AttemptsController {
     return this.attemptsService.findMine(user.id);
   }
 
+  @Roles(UserRole.CANDIDATE)
+  @Post(':id/draft')
+  draft(@Param('id') id: string, @CurrentUser() user: AuthUserPayload, @Body() dto: SubmitAttemptDto) {
+    return this.attemptsService.submitAttempt(id, user.id, dto, true);
+  }
+  @Roles(UserRole.RECRUITER, UserRole.ADMIN)
+  @Get('reviews/queue')
+  queue(@CurrentUser() u: AuthUserPayload) {
+    return this.attemptsService.queue(u.id, u.role);
+  }
+  @Roles(UserRole.RECRUITER, UserRole.ADMIN)
+  @Post(':id/review')
+  review(@Param('id') id: string, @CurrentUser() u: AuthUserPayload, @Body() b: any) {
+    return this.attemptsService.review(id, u.id, u.role, b);
+  }
   @Get(':attemptId')
   getOne(@Param('attemptId') attemptId: string, @CurrentUser() user: AuthUserPayload) {
     return this.attemptsService.getAttemptDetail(attemptId, user.id, user.role);

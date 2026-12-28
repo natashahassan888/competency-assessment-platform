@@ -1,11 +1,6 @@
+import { ReviewQueue } from './ReviewQueue';
 import React, { useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { CheckCircle2, Plus, Search, Trash2, X } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import {
   Assessment,
@@ -19,7 +14,7 @@ import { EmptyState, StatusBadge } from '../../components/ui';
 
 interface DraftQuestion {
   prompt: string;
-  type: 'MCQ' | 'SHORT_ANSWER';
+  type: 'MCQ' | 'SHORT_ANSWER' | 'SQL' | 'SCENARIO';
   optionsText: string;
   correctAnswer: string;
   rubricKeywordsText: string;
@@ -51,12 +46,16 @@ export function ManageAssessmentsPage() {
   const [editDuration, setEditDuration] = useState(25);
   const [editPassingScore, setEditPassingScore] = useState(70);
   const [newQPrompt, setNewQPrompt] = useState('');
-  const [newQType, setNewQType] = useState<'MCQ' | 'SHORT_ANSWER'>('MCQ');
+  const [newQType, setNewQType] = useState<'MCQ' | 'SHORT_ANSWER' | 'SQL' | 'SCENARIO'>('MCQ');
   const [newQOptions, setNewQOptions] = useState('Option A, Option B, Option C');
   const [newQAnswer, setNewQAnswer] = useState('Option A');
   const [newQPoints, setNewQPoints] = useState(20);
 
   // Create form state
+  const sqlPrompt =
+    'Write one SELECT on reports(region TEXT, total INTEGER) that returns only the region with the highest total.';
+  const [limit, setLimit] = useState(2);
+  const [certify, setCertify] = useState(true);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [instructions, setInstructions] = useState(
@@ -130,6 +129,8 @@ export function ManageAssessmentsPage() {
       description,
       instructions,
       durationMinutes: Number(durationMinutes),
+      attemptLimit: limit,
+      certify,
       passingScore: Number(passingScore),
       difficulty,
       categoryId: categoryId || undefined,
@@ -150,13 +151,12 @@ export function ManageAssessmentsPage() {
                 .filter(Boolean)
             : [],
         correctAnswer: q.correctAnswer,
-        rubricKeywords:
-          q.type === 'SHORT_ANSWER'
-            ? q.rubricKeywordsText
-                .split(',')
-                .map((k) => k.trim())
-                .filter(Boolean)
-            : [],
+        rubricKeywords: ['SHORT_ANSWER', 'SCENARIO'].includes(q.type)
+          ? q.rubricKeywordsText
+              .split(',')
+              .map((k) => k.trim())
+              .filter(Boolean)
+          : [],
         points: Number(q.points),
         orderIndex: idx,
       })),
@@ -193,7 +193,10 @@ export function ManageAssessmentsPage() {
       setResults(resRes.data);
     } catch (err: any) {
       setSelectedAssessment(assessment);
-      setPanelMsg(err.response?.data?.message || 'Only the owning organization can monitor assignments and results.');
+      setPanelMsg(
+        err.response?.data?.message ||
+          'Only the owning organization can monitor assignments and results.',
+      );
       setAssignments([]);
       setResults([]);
     }
@@ -265,6 +268,7 @@ export function ManageAssessmentsPage() {
 
   return (
     <div className="sa-reveal">
+      <ReviewQueue />
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <h2 className="fw-bold text-ink mb-0" style={{ fontSize: '1.55rem' }}>
           Assessments &amp; Assignments
@@ -329,7 +333,9 @@ export function ManageAssessmentsPage() {
                   >
                     <option value="">General</option>
                     {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -366,6 +372,25 @@ export function ManageAssessmentsPage() {
                   />
                 </div>
                 <div className="col-md-3">
+                  <label className="form-label">
+                    Attempts
+                    <input
+                      className="form-control"
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={limit}
+                      onChange={(e) => setLimit(+e.target.value)}
+                    />
+                  </label>
+                  <label className="d-block">
+                    <input
+                      type="checkbox"
+                      checked={certify}
+                      onChange={(e) => setCertify(e.target.checked)}
+                    />{' '}
+                    Issue certificates
+                  </label>
                   <label className="form-label">Duration (mins)</label>
                   <input
                     type="number"
@@ -423,7 +448,11 @@ export function ManageAssessmentsPage() {
             ) : (
               <div>
                 <div className="d-flex justify-content-end mb-2">
-                  <button type="button" className="btn btn-sm btn-outline-stone" onClick={addDraftQuestion}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-stone"
+                    onClick={addDraftQuestion}
+                  >
                     <Plus size={14} />
                     Add Question
                   </button>
@@ -438,6 +467,7 @@ export function ManageAssessmentsPage() {
                           <input
                             type="text"
                             className="form-control form-control-sm"
+                            readOnly={q.type === 'SQL'}
                             value={q.prompt}
                             onChange={(e) => updateQuestion(idx, { prompt: e.target.value })}
                             required
@@ -448,10 +478,19 @@ export function ManageAssessmentsPage() {
                           <select
                             className="form-select form-select-sm"
                             value={q.type}
-                            onChange={(e) => updateQuestion(idx, { type: e.target.value as any })}
+                            onChange={(e) =>
+                              updateQuestion(idx, {
+                                type: e.target.value as any,
+                                ...(e.target.value === 'SQL'
+                                  ? { prompt: sqlPrompt, correctAnswer: 'Fixture' }
+                                  : {}),
+                              })
+                            }
                           >
                             <option value="MCQ">Multiple Choice</option>
                             <option value="SHORT_ANSWER">Short Answer</option>
+                            <option value="SCENARIO">Scenario</option>
+                            <option value="SQL">SQL · Highest total</option>
                           </select>
                         </div>
                         <div className="col-md-2">
@@ -486,14 +525,16 @@ export function ManageAssessmentsPage() {
                             required
                           />
                         </div>
-                        {q.type === 'SHORT_ANSWER' && (
+                        {['SHORT_ANSWER', 'SCENARIO'].includes(q.type) && (
                           <div className="col-md-6">
                             <label className="form-label">Rubric Keywords</label>
                             <input
                               type="text"
                               className="form-control form-control-sm"
                               value={q.rubricKeywordsText}
-                              onChange={(e) => updateQuestion(idx, { rubricKeywordsText: e.target.value })}
+                              onChange={(e) =>
+                                updateQuestion(idx, { rubricKeywordsText: e.target.value })
+                              }
                             />
                           </div>
                         )}
@@ -553,7 +594,9 @@ export function ManageAssessmentsPage() {
               {a.competencies && a.competencies.length > 0 && (
                 <div className="d-flex flex-wrap gap-1 mb-3">
                   {a.competencies.map((c) => (
-                    <span key={c.id} className="sa-chip">{c.name}</span>
+                    <span key={c.id} className="sa-chip">
+                      {c.name}
+                    </span>
                   ))}
                 </div>
               )}
@@ -705,8 +748,8 @@ export function ManageAssessmentsPage() {
                   </>
                 )}
 
-                {inspectorTab === 'results' && (
-                  results.length === 0 ? (
+                {inspectorTab === 'results' &&
+                  (results.length === 0 ? (
                     <EmptyState title="No submitted results yet" />
                   ) : (
                     <div className="table-responsive">
@@ -724,7 +767,9 @@ export function ManageAssessmentsPage() {
                           {results.map((r) => (
                             <tr key={r.id}>
                               <td className="fw-medium text-ink">{r.candidate?.fullName}</td>
-                              <td>{r.score} / {r.maxScore}</td>
+                              <td>
+                                {r.score} / {r.maxScore}
+                              </td>
                               <td className="fw-semibold text-ink">{r.percentage}%</td>
                               <td>
                                 <StatusBadge tone={r.passed ? 'success' : 'error'}>
@@ -739,8 +784,7 @@ export function ManageAssessmentsPage() {
                         </tbody>
                       </table>
                     </div>
-                  )
-                )}
+                  ))}
 
                 {inspectorTab === 'questions' && (
                   <>
@@ -753,8 +797,12 @@ export function ManageAssessmentsPage() {
                         >
                           <div>
                             <strong className="text-ink">Q{idx + 1}.</strong> {q.prompt}{' '}
-                            <StatusBadge tone="neutral" className="ms-1">{q.type}</StatusBadge>
-                            <StatusBadge tone="terracotta" className="ms-1">{q.points} pts</StatusBadge>
+                            <StatusBadge tone="neutral" className="ms-1">
+                              {q.type}
+                            </StatusBadge>
+                            <StatusBadge tone="terracotta" className="ms-1">
+                              {q.points} pts
+                            </StatusBadge>
                           </div>
                           <button
                             type="button"
@@ -774,6 +822,7 @@ export function ManageAssessmentsPage() {
                           type="text"
                           className="form-control form-control-sm"
                           placeholder="New question prompt"
+                          readOnly={newQType === 'SQL'}
                           value={newQPrompt}
                           onChange={(e) => setNewQPrompt(e.target.value)}
                           minLength={5}
@@ -784,10 +833,18 @@ export function ManageAssessmentsPage() {
                         <select
                           className="form-select form-select-sm"
                           value={newQType}
-                          onChange={(e) => setNewQType(e.target.value as any)}
+                          onChange={(e) => {
+                            setNewQType(e.target.value as any);
+                            if (e.target.value === 'SQL') {
+                              setNewQPrompt(sqlPrompt);
+                              setNewQAnswer('Fixture');
+                            }
+                          }}
                         >
                           <option value="MCQ">MCQ</option>
                           <option value="SHORT_ANSWER">Short Answer</option>
+                          <option value="SCENARIO">Scenario</option>
+                          <option value="SQL">SQL · Highest total</option>
                         </select>
                       </div>
                       <div className="col-md-3">
