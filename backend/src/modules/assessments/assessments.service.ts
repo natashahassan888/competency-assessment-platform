@@ -97,6 +97,8 @@ export class AssessmentsService {
         : [];
 
     const assessment = this.assessmentRepo.create({
+      attemptLimit: dto.attemptLimit ?? 2,
+      certify: dto.certify ?? true,
       title: dto.title.trim(),
       description: dto.description.trim(),
       instructions:
@@ -232,6 +234,8 @@ export class AssessmentsService {
     if (userRole !== UserRole.ADMIN && assessment.createdById !== userId) {
       throw new ForbiddenException('You can only delete assessments you created');
     }
+    if (await this.attemptRepo.countBy({ assessmentId: id }))
+      throw new ForbiddenException('Archive by unpublishing tests with history');
     await this.assessmentRepo.remove(assessment);
     return { deleted: true, id };
   }
@@ -302,12 +306,7 @@ export class AssessmentsService {
   async getMyAssignments(candidateId: string) {
     return this.assignmentRepo.find({
       where: { candidateId },
-      relations: [
-        'assessment',
-        'assessment.category',
-        'assessment.competencies',
-        'assignedBy',
-      ],
+      relations: ['assessment', 'assessment.category', 'assessment.competencies', 'assignedBy'],
       order: { assignedAt: 'DESC' },
     });
   }
@@ -342,7 +341,7 @@ export class AssessmentsService {
   async listCandidatesForAssignment() {
     return this.userRepo.find({
       where: { role: UserRole.CANDIDATE, isActive: true },
-      relations: ['candidateProfile'],
+      select: { id: true, fullName: true, email: true },
       order: { fullName: 'ASC' },
     });
   }

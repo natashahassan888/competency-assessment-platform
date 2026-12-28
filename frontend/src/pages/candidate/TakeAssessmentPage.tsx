@@ -1,13 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  Award,
-  CheckCircle2,
-  Clock,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Award, CheckCircle2, Clock } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { Assessment, AssessmentAttempt, Certificate } from '../../types';
 import { ConfirmDialog, LoadingState, StatusBadge } from '../../components/ui';
@@ -26,8 +19,12 @@ export function TakeAssessmentPage() {
   const { assessmentId } = useParams();
   const [attemptId, setAttemptId] = useState<string>('');
   const [assessment, setAssessment] = useState<Assessment | null>(null);
-  const [answers, setAnswers] = useState<Record<string, { selectedOption?: string; textResponse?: string }>>({});
+  const [answers, setAnswers] = useState<
+    Record<string, { selectedOption?: string; textResponse?: string }>
+  >({});
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [deadline, setDeadline] = useState(0);
+  const [saved, setSaved] = useState('');
   const [secondsLeft, setSecondsLeft] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -43,10 +40,13 @@ export function TakeAssessmentPage() {
         setAttemptId(data.attempt.id);
         setAssessment(data.assessment);
         const totalSecs = data.assessment.durationMinutes * 60;
-        const elapsedSecs = Math.floor(
-          (Date.now() - new Date(data.attempt.startedAt).getTime()) / 1000,
-        );
-        setSecondsLeft(Math.max(30, totalSecs - elapsedSecs));
+        const elapsedSecs = Math.floor((Date.now() - new Date(data.attempt.startedAt).getTime()) / 1000);
+        setAnswers(Object.fromEntries((data.attempt.draft || []).map((x) => [x.questionId, x])));
+        const end = data.attempt.deadline
+          ? Date.parse(data.attempt.deadline)
+          : Date.now() + (totalSecs - elapsedSecs) * 1000;
+        setDeadline(end);
+        setSecondsLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
       })
       .catch((err) => {
         setError(err.response?.data?.message || 'Could not start assessment.');
@@ -76,20 +76,35 @@ export function TakeAssessmentPage() {
     }
   }, [attemptId, assessment, answers, submitting, result]);
 
+  // Save only the latest edits after typing pauses.
   useEffect(() => {
-    if (!assessment || result || secondsLeft <= 0) return;
-    const timer = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          handleSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (!attemptId || result || submitting || !Object.keys(answers).length) return;
+    setSaved('Saving…');
+    const timer = setTimeout(
+      () =>
+        apiClient
+          .post('/attempts/' + attemptId + '/draft', {
+            answers: Object.entries(answers).map(([questionId, value]) => ({ questionId, ...value })),
+          })
+          .then(() => setSaved('Saved'))
+          .catch(() => setSaved('Draft not saved')),
+      250,
+    );
+    return () => clearTimeout(timer);
+  }, [answers, attemptId, result, submitting]);
+  // A refresh cannot extend the deadline set by Nest.
+  useEffect(() => {
+    if (!deadline || result || submitting) return;
+    if (secondsLeft === 0) {
+      if (!error) void handleSubmit();
+      return;
+    }
+    const timer = setInterval(
+      () => setSecondsLeft(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))),
+      500,
+    );
     return () => clearInterval(timer);
-  }, [assessment, result, secondsLeft, handleSubmit]);
+  }, [deadline, result, submitting, secondsLeft, handleSubmit, error]);
 
   const formatTime = (secs: number) => {
     const mins = Math.floor(secs / 60);
@@ -110,6 +125,13 @@ export function TakeAssessmentPage() {
     );
   }
 
+  if (result?.attempt.status === 'REVIEW')
+    return (
+      <div className="sa-card p-4">
+        <h2>Waiting for review</h2>
+        <Link to="/candidate">Back to dashboard</Link>
+      </div>
+    );
   if (result) {
     const { attempt, certificate } = result;
     return (
@@ -152,7 +174,8 @@ export function TakeAssessmentPage() {
           {attempt.aiAnalysis && (
             <div className="sa-subpanel p-3 mt-3">
               <div className="fw-semibold text-ink small mb-1">
-                Updated Readiness: {attempt.aiAnalysis.competency_level} ({attempt.aiAnalysis.readiness_score}%)
+                Updated Readiness: {attempt.aiAnalysis.competency_level} (
+                {attempt.aiAnalysis.readiness_score}%)
               </div>
               <div className="small text-taupe">{attempt.aiAnalysis.summary}</div>
             </div>
@@ -205,8 +228,8 @@ export function TakeAssessmentPage() {
 
   const questions = assessment?.questions || [];
   const currentQuestion = questions[currentIndex];
-  const answeredCount = questions.filter(
-    (q) => Boolean(answers[q.id]?.selectedOption || answers[q.id]?.textResponse?.trim()),
+  const answeredCount = questions.filter((q) =>
+    Boolean(answers[q.id]?.selectedOption || answers[q.id]?.textResponse?.trim()),
   ).length;
   const unansweredCount = questions.length - answeredCount;
   const isLowTime = secondsLeft < 120;
@@ -234,7 +257,7 @@ export function TakeAssessmentPage() {
               }}
             >
               <Clock size={15} />
-              {formatTime(secondsLeft)}
+              {saved} · {formatTime(secondsLeft)}
             </span>
             <button
               type="button"
@@ -258,7 +281,9 @@ export function TakeAssessmentPage() {
         {/* Question Jump Indicators */}
         <div className="d-flex flex-wrap gap-1 mt-3">
           {questions.map((q, idx) => {
-            const isAnswered = Boolean(answers[q.id]?.selectedOption || answers[q.id]?.textResponse?.trim());
+            const isAnswered = Boolean(
+              answers[q.id]?.selectedOption || answers[q.id]?.textResponse?.trim(),
+            );
             const isCurrent = idx === currentIndex;
             return (
               <button
@@ -273,16 +298,8 @@ export function TakeAssessmentPage() {
                   fontSize: '0.8rem',
                   fontWeight: 600,
                   border: isCurrent ? '2px solid #B5673E' : '1px solid #E4DCD0',
-                  backgroundColor: isCurrent
-                    ? '#F5E8E0'
-                    : isAnswered
-                      ? '#E9F0EE'
-                      : '#FFFFFF',
-                  color: isCurrent
-                    ? '#B5673E'
-                    : isAnswered
-                      ? '#385A53'
-                      : '#6E655D',
+                  backgroundColor: isCurrent ? '#F5E8E0' : isAnswered ? '#E9F0EE' : '#FFFFFF',
+                  color: isCurrent ? '#B5673E' : isAnswered ? '#385A53' : '#6E655D',
                 }}
                 aria-label={`Question ${idx + 1}${isAnswered ? ' (answered)' : ''}`}
               >
@@ -327,10 +344,7 @@ export function TakeAssessmentPage() {
               {currentQuestion.options.map((opt) => {
                 const isSelected = answers[currentQuestion.id]?.selectedOption === opt;
                 return (
-                  <label
-                    key={opt}
-                    className={`sa-option-card mb-0 ${isSelected ? 'selected' : ''}`}
-                  >
+                  <label key={opt} className={`sa-option-card mb-0 ${isSelected ? 'selected' : ''}`}>
                     <input
                       type="radio"
                       name={`q-${currentQuestion.id}`}
@@ -356,7 +370,7 @@ export function TakeAssessmentPage() {
               <textarea
                 className="form-control"
                 rows={5}
-                placeholder="Write a clear technical explanation..."
+                placeholder={currentQuestion.type === 'SQL' ? 'SELECT …' : 'Your response'}
                 value={answers[currentQuestion.id]?.textResponse || ''}
                 onChange={(e) =>
                   setAnswers((prev) => ({
